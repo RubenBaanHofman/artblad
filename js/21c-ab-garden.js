@@ -66,14 +66,25 @@ function abGarden(){
     '<a href="#gstart">'+esc(tr('Start a garden','Starta en trädgård','Begin een tuin'))+'</a><a href="#gset">'+esc(tr('Garden settings','Trädgårdsinställningar','Tuininstellingen'))+'</a></div>';
   const head='<div class="ab-head"><div class="ab-switch"><button type="button" data-menu="1" data-act="ab-gmenu" aria-expanded="'+AB_G.menu+'">'+esc(pjName(g.id))+'</button>'+menu+'</div>'+
     (prim&&prim.id===g.id?abChip(tr('Primary garden','Huvudträdgård','Hoofdtuin'),'forest'):'')+'</div><p class="ab-sub">'+esc(abSiteLine(g))+'</p>';
-  const dueCard=due&&se?abDue({title:(se==='w'?tr('Winter check: ','Vinterkoll: ','Wintercontrole: '):tr('Summer check: ','Sommarkoll: ','Zomercontrole: '))+due+' '+tr('plants','plantor','planten'),
-    note:se==='w'?tr('How did your plants come through the winter? Losses count as much as successes.','Hur klarade plantorna vintern? Förluster räknas lika mycket som framgångar.','Hoe kwamen je planten de winter door? Verliezen tellen even zwaar als successen.'):tr('Did they ripen this summer? One tap per plant.','Mognade de i sommar? Ett tryck per planta.','Zijn ze deze zomer rijp geworden? Eén tik per plant.'),
-    href:'#check',action:tr('Start the check','Starta kollen','Begin de controle'),total:pjPlantings(g.id).filter(scLive).length,done:pjPlantings(g.id).filter(scLive).length-due}):'';
-  const plans=(state.plans||[]).filter(x=>x.project===g.id&&x.status!=='archived');
-  const planTile=abCard('<a class="ab-tile" href="#mplan"><span><b>'+esc(plans.length?plans.map(x=>x.name).join(', '):tr('No plan yet','Ingen plan än','Nog geen plan'))+'</b><br><span class="ab-note">'+esc(plans.length?tr('Open the plan on the map','Öppna planen på kartan','Open het plan op de kaart'):tr('Draw your beds and plants on the real map (laptop)','Rita bäddar och plantor på kartan (dator)','Teken bedden en planten op de kaart (laptop)'))+'</span></span>'+abIcon('plan',28)+'</a>',{label:abW('plan')});
-  const plants=abCard(abPlantRows(g)+'<div class="acts" style="margin-top:8px">'+abBtn(tr('All records and encounters','Alla planteringar och möten','Alle aanplantingen en waarnemingen'),{v:'quiet',href:'#plantings'})+'</div>',{label:tr('My plants','Mina plantor','Mijn planten')});
-  const lap=abLaptop();
-  box.innerHTML=head+(lap?'<div class="ab-grid two"><div>'+planTile+dueCard+abMonthHTML(g)+abActivityHTML(g)+'</div><div>'+plants+'</div></div>':dueCard+abMonthHTML(g)+plants+planTile+abActivityHTML(g));
+  // 2.15.1 Garden v2: map preview first, a slim check banner, the garden calendar, then "All my plants" one tap down.
+  if(AB_G.list){box.innerHTML=head+abPlantsScreen(g);return}
+  const banner=abCheckBanner(g,due,se),lap=abLaptop(),n=pjPlantings(g.id).filter(p=>!isEnc(p)&&p.status!=='removed'),np=new Set(n.map(p=>plPlaceName(p)).filter(Boolean)).size;
+  const allRow='<a class="ab-card ab-linkrow" href="#gplants"><b>'+esc(tr('All my plants','Alla mina växter','Al mijn planten'))+'</b><span class="ab-note">'+esc(n.length+' '+(n.length===1?tr('plant','planta','plant'):tr('plants','plantor','planten'))+' · '+np+' '+(np===1?tr('place','plats','plek'):tr('places','platser','plekken')))+' ›</span></a>';
+  box.innerHTML=lap?head.replace('</div><p class="ab-sub">',banner+'</div><p class="ab-sub">')+'<div class="ab-gv2"><div>'+abPvSlot()+'</div><div>'+abPvSidePanel(g)+'</div></div>'+abCalHTML(g)+allRow
+    :head+abPvSlot()+banner+abCalHTML(g)+allRow;
+  abPvMount(g);
+}
+// The full plant list (was on Garden until 2.15.0), with the filters and the recent activity.
+function abPlantsScreen(g){
+  return '<p><a class="ab-back" href="#garden">‹ '+esc(tr('Back to the garden','Tillbaka till trädgården','Terug naar de tuin'))+'</a></p><h2 class="ab-h2">'+esc(tr('All my plants','Alla mina växter','Al mijn planten'))+'</h2>'+
+    abCard(abPlantRows(g)+'<div class="acts" style="margin-top:8px">'+abBtn(tr('All records and encounters','Alla planteringar och möten','Alle aanplantingen en waarnemingen'),{v:'quiet',href:'#plantings'})+'</div>')+abActivityHTML(g);
+}
+// Season check banner: slim, only while a check is due.
+function abCheckBanner(g,due,se){
+  if(!due||!se)return '';
+  const t=(se==='w'?tr('Winter check: ','Vinterkoll: ','Wintercontrole: '):tr('Summer check: ','Sommarkoll: ','Zomercontrole: '))+due+' '+(due===1?tr('plant left','planta kvar','plant over'):tr('plants left','plantor kvar','planten over'));
+  const u=se==='w'?tr('Due until the end of June','Senast i slutet av juni','Tot eind juni'):tr('Due until the end of November','Senast i slutet av november','Tot eind november');
+  return '<a class="ab-banner" href="#check"><span><b>'+esc(t)+'</b><span class="ab-note">'+esc(u)+'</span></span><b class="ab-go">'+esc(tr('Go','Gå','Ga'))+' ›</b></a>';
 }
 
 /* ---------- Season check (one tap per plant) ---------- */
