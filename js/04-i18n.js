@@ -28,7 +28,7 @@ function applyLang(){
   $$('[data-t]').forEach(el=>{const p=el.dataset.t.split('|');el.textContent=tr(p[0],p[1],p[2])});
   $$('[data-th]').forEach(el=>{const p=el.dataset.th.split('|');el.innerHTML=trh(p[0],p[1],p[2])});
   $$('[data-tp]').forEach(el=>{const p=el.dataset.tp.split('|');el.placeholder=tr(p[0],p[1],p[2])});
-  $$('[data-tab]').forEach(el=>{const p=el.dataset.tab.split('|');el.querySelector('span').textContent=trs(p[0],p[1]);const sm=el.querySelector('small');sm.textContent=p[1];sm.hidden=state.lang!=='both'});
+  $$('.tabs [data-tab]').forEach(el=>{const p=el.dataset.tab.split('|');el.querySelector('span').textContent=trs(p[0],p[1]);const sm=el.querySelector('small');sm.textContent=p[1];sm.hidden=state.lang!=='both'});
   $$('[data-ta]').forEach(el=>{const p=el.dataset.ta.split('|');el.title=tr(p[0],p[1]);el.setAttribute('aria-label',tr(p[0],p[1]))});
   $$('#langSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===state.lang));
   const ml=$('#mLang');if(ml)ml.textContent=state.lang.toUpperCase();

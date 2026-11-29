@@ -21,7 +21,7 @@ function mpTapeCands(){
   return [mpLL(mx-h*uy,my+h*ux),mpLL(mx+h*uy,my-h*ux)];
 }
 function mpTapeClick(e){
-  if(!mpDrawOK())return;const T=MP.tape,m=MP.map,P=m.latLngToContainerPoint(e.latlng);
+  if(!mpCanEdit())return;const T=MP.tape,m=MP.map,P=m.latLngToContainerPoint(e.latlng);
   const hit=mpTapeCands().find(c=>m.latLngToContainerPoint(mpLat(c)).distanceTo(P)<14);
   if(hit&&!T.pick){mpTapePlace(hit);return}
   if(!T.pick)return;const sn=mpSnap(e.latlng,e.originalEvent);
@@ -41,7 +41,7 @@ function mpTapeDraw(){
   mpTapeCands().forEach(c=>L.circleMarker(mpLat(c),{radius:9,color:'#e65100',weight:3,fillColor:'#ffcc80',fillOpacity:.9,interactive:false,className:'mptapec'}).bindTooltip(tr('Click to place here','Klicka för att placera här','Klik om hier te plaatsen'),{direction:'top'}).addTo(MP.lay));
 }
 function mpTapeHTML(){
-  const T=MP.tape,ab=T.a&&T.b?mpDist(T.a,T.b):null,c=mpTapeCands(),ro=mpDrawOK()?'':' disabled';
+  const T=MP.tape,ab=T.a&&T.b?mpDist(T.a,T.b):null,c=mpTapeCands(),ro=mpCanEdit()?'':' disabled';
   const row=(k,lab)=>'<div class="mptaper"><b>'+k.toUpperCase()+'</b> <span>'+esc(T[k]?tr('set','satt','gezet'):T.pick===k?tr('click it on the map','klicka på kartan','klik op de kaart'):'–')+'</span>'+
     '<label class="f"><span class="fl">'+esc(lab)+'</span><input data-mptape="d'+k+'" type="number" min="0.01" step="0.01" value="'+esc(T['d'+k])+'"'+ro+'></label>'+
     '<button type="button" class="btn sm" data-act="mp-tape-set" data-k="'+k+'"'+ro+'>'+esc(tr('Set '+k.toUpperCase()+' again','Sätt '+k.toUpperCase()+' igen',k.toUpperCase()+' opnieuw zetten'))+'</button></div>';
@@ -78,11 +78,11 @@ function mpExtent(shapes){
 function mpSvgShapes(shapes,o){
   const u=o.u,ill=o.ill,num=o.num||new Map(),sw=mm=>mpF(mm*u),out=[],labels=[];
   const txt=(v,t,mm,extra)=>labels.push('<text x="'+mpF(v.x)+'" y="'+mpF(-v.y)+'" font-size="'+sw(mm)+'"'+(/text-anchor/.test(extra||'')?'':' text-anchor="middle"')+' dominant-baseline="central" stroke="#fff" stroke-width="'+sw(mm*.28)+'" paint-order="stroke" stroke-linejoin="round"'+(extra||'')+'>'+mpXmlEsc(t)+'</text>');
-  const order=['zone','water','bed','structure','path','pline','support','plant','measure','note'];
+  const order=['zone','block','water','bed','structure','path','pline','support','plant','measure','note'];
   shapes.slice().sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)).forEach(s=>{
     const k=MPK[s.kind];if(!k)return;const pts=mpPts(s);
     if(k.g==='Polygon'&&pts.length>2){
-      const st={bed:ill?['#b48c5e',1,'#6d4a2a']:['#8a5a2b',.18,'#8a5a2b'],zone:['#3a76c4',.05,'#3a76c4'],structure:ill?['#9a9a9a',1,'#4a4a4a']:['#6b6b6b',.3,'#6b6b6b'],water:ill?['#86c0e8',1,'#2f7fbf']:['#3d8fd1',.3,'#3d8fd1']}[s.kind];
+      const st={block:ill?['#c9b28a',.9,'#7a5a32']:['#8a6a3e',.15,'#8a6a3e'],bed:ill?['#b48c5e',1,'#6d4a2a']:['#8a5a2b',.18,'#8a5a2b'],zone:['#3a76c4',.05,'#3a76c4'],structure:ill?['#9a9a9a',1,'#4a4a4a']:['#6b6b6b',.3,'#6b6b6b'],water:ill?['#86c0e8',1,'#2f7fbf']:['#3d8fd1',.3,'#3d8fd1']}[s.kind];
       out.push('<polygon points="'+pts.map(mpPP).join(' ')+'" fill="'+st[0]+'" fill-opacity="'+st[1]+'" stroke="'+st[2]+'" stroke-width="'+sw(s.kind==='zone'?.35:.3)+'"'+(s.kind==='zone'?' stroke-dasharray="'+sw(2)+' '+sw(1.4)+'"':'')+' stroke-linejoin="round"/>');
       if(s.name)txt(mpXY(mpInner(pts)),s.name,3,' font-weight="600"');
     }else if(s.kind==='pline'&&pts.length>1){

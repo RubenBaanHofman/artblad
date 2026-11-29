@@ -231,12 +231,17 @@ async function pjSiteLook(){
 const pjPlState={edit:''};
 function pjPlaceCondHTML(p,x){
   return '<form class="obsform" onsubmit="return false" style="margin:6px 0 10px">'+microHTML('pqM',x.micro||{},['sun','moist','shel','snow','frost'])+
+    '<label class="f"><span class="fl">'+esc(tr('Moisture (5 steps)','Fukt (5 steg)','Vocht (5 stappen)'))+'</span><select id="pqM5"><option value="">–</option>'+AB_M5LAB.map(o=>'<option value="'+o[0]+'"'+(String(abMoist5(x.micro)||'')===o[0]?' selected':'')+'>'+o[0]+' · '+esc(abT3(o))+'</option>').join('')+'</select></label>'+
+    '<label class="f"><span class="fl">pH</span><select id="pqPh"><option value="">–</option>'+AB_PH.map(o=>'<option value="'+o[0]+'"'+(x.ph===o[0]?' selected':'')+'>'+esc(abT3(o))+'</option>').join('')+'</select></label>'+
+    '<label class="f"><span class="fl">'+esc(tr('Kind','Slag','Soort'))+'</span><select id="pqKind">'+PLACE_KIND.map(o=>'<option value="'+o.k+'"'+(abKind(x.kind)===o.k?' selected':'')+'>'+esc(trs(o.en,o.sv))+'</option>').join('')+'</select></label>'+
     '<label class="f"><span class="fl">'+esc(tr('Soil','Jord','Grond'))+'</span><select id="pqSoil"><option value="">'+esc(tr('– as the site –','– som platsen –','– als de locatie –'))+'</option>'+SOIL.map(o=>'<option value="'+o.k+'"'+((x.soil||[])[0]===o.k?' selected':'')+'>'+esc(trs(o.en,o.sv))+'</option>').join('')+'</select></label>'+
     '<div class="acts" style="grid-column:1/-1"><button type="button" class="btn sm primary" data-act="pj-place-cond-save" data-id="'+esc(x.id)+'">'+esc(tr('Save','Spara','Opslaan'))+'</button><button type="button" class="btn sm" data-act="pj-place-cond" data-id="">'+esc(tr('Cancel','Avbryt','Annuleren'))+'</button></div></form>';
 }
 async function pjPlaceCondSave(id){
-  const p=pjActive();if(!p)return;const m=microRead('pqM'),so=($('#pqSoil')||{}).value||'';pjPlState.edit='';
-  await pjSaveDoc(p,{places:(p.places||[]).map(y=>{if(y.id!==id)return y;const z=Object.assign({},y,{micro:m});if(so)z.soil=[so];else delete z.soil;return z})},tr('Place saved','Platsen sparad','Plek opgeslagen'));
+  const p=pjActive();if(!p)return;const m=microRead('pqM'),so=($('#pqSoil')||{}).value||'',m5=Number(($('#pqM5')||{}).value)||0,ph=($('#pqPh')||{}).value||'',kd=($('#pqKind')||{}).value||'';pjPlState.edit='';
+  // 2.15.0: 5-step moisture; the 3-step value is kept in step for the old layout
+  if(m5){m.moist5=m5;m.moist=m5<=2?'dry':m5>=4?'wet':'normal'}else if(m.moist)m.moist5=AB_M5[m.moist];
+  await pjSaveDoc(p,{places:(p.places||[]).map(y=>{if(y.id!==id)return y;const z=Object.assign({},y,{micro:m});if(so)z.soil=[so];else delete z.soil;if(ph)z.ph=ph;else delete z.ph;if(kd&&kd!==abKind(y.kind)){z.kind=kd;delete z.kindOld}return z})},tr('Place saved','Platsen sparad','Plek opgeslagen'));
 }
 // Fill Pick a plant from a project (and one of its places): zone, winter low, light, moisture, soil, heat sum.
 function pickFromSite(p,x){

@@ -48,7 +48,9 @@ async function cmtSave(id){
 /* ---------- projects (2.7.0, database update v9; decisions D7–D10) ----------
    A project is a growing site with members. Its planting records, places, lists and comments are seen only by its
    members; the creator (owner) decides who joins, admins included. Records without a project are shared as before. */
-const PLACE_KIND=O('bed:Bed:Bädd|zone:Zone:Zon|guild:Guild:Gille|area:Area:Område|other:Other:Annat');
+// 2.15.0: places are features (bed, zone, row or planting line, block, other); old kinds are read as zone (area) or other (guild).
+const PLACE_KIND=O('bed:Bed:Bädd|zone:Zone:Zon|row:Row or planting line:Rad eller planteringsrad|block:Block:Block|other:Other:Annat');
+const PLACE_KIND_OLD=O('guild:Guild:Gille|area:Area:Område');
 const pjById=id=>(state.projects||[]).find(p=>p.id===id);
 let PJ=store.get('ab.proj')||''; // the active project ('' = none chosen)
 function pjActive(){if(PJ&&!pjById(PJ))PJ='';if(!PJ&&(state.projects||[]).length===1)PJ=state.projects[0].id;return PJ?pjById(PJ):null}
@@ -89,8 +91,8 @@ function pjSiteHTML(p,ed){
 }
 function pjPlacesHTML(p,ed){
   const pl=pjPlantings(p.id),places=(p.places||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-  const rows=places.map(x=>{const n=pl.filter(y=>y.placeId===x.id).length,k=PLACE_KIND.find(o=>o.k===x.kind);
-    const cond=[microTxt(x.micro),(x.soil||[]).map(k=>{const o=SOIL.find(z=>z.k===k);return o?trs(o.en,o.sv):k}).join(', ')].filter(Boolean).join(' · ');
+  const rows=places.map(x=>{const n=pl.filter(y=>y.placeId===x.id).length,k=PLACE_KIND.find(o=>o.k===x.kind)||PLACE_KIND_OLD.find(o=>o.k===x.kind);
+    const cond=[microTxt(x.micro),(x.soil||[]).map(k=>{const o=SOIL.find(z=>z.k===k);return o?trs(o.en,o.sv):k}).join(', '),x.ph?'pH '+abT3(AB_PH.find(a=>a[0]===x.ph)||[x.ph,x.ph,x.ph,x.ph]):''].filter(Boolean).join(' · ');
     return '<div class="ent"><span><b>'+esc(x.name)+'</b> · '+esc(k?trs(k.en,k.sv):'')+' · '+n+' '+esc(tr('records','poster','records'))+(cond?'<br><small>'+esc(cond)+'</small>':'')+(x.notes?'<br><small class="muted">'+esc(x.notes)+'</small>':'')+'</span>'+
       '<span class="acts"><button type="button" class="btn sm" data-act="pj-place-pick" data-id="'+esc(x.id)+'">'+esc(tr('Pick a plant here','Välj en växt här','Kies hier een plant'))+'</button>'+(ed?'<button type="button" class="btn sm" data-act="pj-place-cond" data-id="'+esc(x.id)+'">'+esc(tr('Conditions','Förhållanden','Omstandigheden'))+'</button><button type="button" class="btn sm" data-act="pj-place-ren" data-id="'+esc(x.id)+'">'+esc(tr('Rename','Byt namn','Hernoemen'))+'</button><button type="button" class="btn sm danger" data-act="pj-place-del" data-id="'+esc(x.id)+'">'+esc(tr('Remove','Ta bort','Verwijderen'))+'</button>':'')+'</span></div>'+
       (ed&&pjPlState.edit===x.id?pjPlaceCondHTML(p,x):'')}).join('');
@@ -133,18 +135,18 @@ function updateProjects(){
   const tabs=ps.length?'<div class="seg pjtabs" role="group" aria-label="'+esc(tr('Project','Projekt','Project'))+'">'+ps.map(x=>'<button type="button" data-pj="'+esc(x.id)+'" aria-pressed="'+(p&&p.id===x.id)+'">'+esc(pjName(x.id))+'</button>').join('')+'</div>':'';
   const neu=CANW?'<form class="obsform" onsubmit="return false" style="margin:10px 0"><div class="f"><label class="fl" for="pjNew">'+esc(tr('New project (a garden, forest garden or allotment)','Nytt projekt (en trädgård, skogsträdgård eller odlingslott)','Nieuw project (een tuin, voedselbos of volkstuin)'))+'</label><input id="pjNew" maxlength="80"></div><div class="acts" style="align-self:end"><button type="button" class="btn sm primary" data-act="pj-new">'+esc(tr('Create','Skapa','Aanmaken'))+'</button></div></form>':'';
   if(!p){box.innerHTML=tabs+'<div class="empty"><p>'+esc(tr('No projects yet. A project keeps the planting records, places, plant lists and notes of one site together, visible only to the people you add.','Inga projekt ännu. Ett projekt samlar planteringar, platser, växtlistor och anteckningar för en plats, synliga bara för dem du lägger till.','Nog geen projecten. Een project houdt de aanplantingen, plekken, plantenlijsten en notities van één locatie bij elkaar, alleen zichtbaar voor wie jij toevoegt.'))+'</p></div>'+neu+pjUnassignedHTML();return}
-  const ed=projCanEdit(p.id),own=projRole(p.id)==='owner',sec=(h,b)=>'<section class="admsec"><h2 class="hsec">'+esc(h)+'</h2>'+b+'</section>';
+  const ed=projCanEdit(p.id),own=projRole(p.id)==='owner',sec=(h,b,g)=>'<section class="admsec" data-gsec="'+(g||'site')+'"><h2 class="hsec">'+esc(h)+'</h2>'+b+'</section>';
   box.innerHTML=tabs+
-    '<div class="pjhead"><h2 style="margin:10px 0 4px">'+esc(pjName(p.id))+' <span class="pill">'+esc(roleName(projRole(p.id)||'viewer'))+'</span></h2>'+pjSiteHTML(p,ed)+'</div>'+
+    '<div class="pjhead" data-gsec="site"><h2 style="margin:10px 0 4px">'+esc(pjName(p.id))+' <span class="pill">'+esc(roleName(projRole(p.id)||'viewer'))+'</span></h2>'+pjSiteHTML(p,ed)+'</div>'+
     sec(tr('Summary','Sammanfattning','Overzicht'),pjSummary(p)+'<div class="acts" style="margin-top:8px"><button type="button" class="btn sm" data-act="pj-goto" data-to="plantings">'+esc(tr('Planting records','Planteringar','Aanplantingen'))+'</button><button type="button" class="btn sm" data-act="mp-open">'+esc(tr('Garden plan on the map','Trädgårdsplan på kartan','Tuinplan op de kaart'))+'</button>'+(gpPlan(p)?'<button type="button" class="btn sm" data-act="gp-open">'+esc(tr('Garden plan in metres (2.8)','Trädgårdsplan i meter (2.8)','Tuinplan in meters (2.8)'))+'</button>':'')+'<button type="button" class="btn sm" data-act="pj-goto" data-to="calendar">'+esc(tr('Calendar of this project','Projektets kalender','Kalender van dit project'))+'</button>'+((p.szone||p.site||isFinite(p.lat)&&p.lat!=null&&p.lat!=='')?'<button type="button" class="btn sm" data-act="pj-pick">'+esc(tr('Pick a plant for this site','Välj en växt för platsen','Kies een plant voor deze locatie'))+'</button>':'')+'</div>')+
     sec(tr('Site values','Platsvärden','Locatiewaarden'),pjSiteValsHTML(p,ed))+
     sec(tr('Season checks','Säsongskoll','Seizoenscontrole'),scHTML(p))+
-    sec(tr('Places','Platser','Plekken'),pjPlacesHTML(p,ed))+
-    sec(tr('Plant lists','Växtlistor','Plantenlijsten'),pjListsHTML(p,ed))+
-    sec(tr('Project notes','Projektanteckningar','Projectnotities'),pjCommentsHTML(p,ed))+
-    sec(tr('Members','Medlemmar','Leden'),pjMembersHTML(p))+
-    (own?'<div class="acts" style="margin:12px 0"><button type="button" class="btn sm danger" data-act="pj-trash">'+esc(tr('Move project to the trash','Flytta projektet till papperskorgen','Project naar de prullenbak'))+'</button></div>':'')+
-    neu+pjUnassignedHTML();
+    sec(tr('Places','Platser','Plekken'),pjPlacesHTML(p,ed),'places')+
+    sec(tr('Plant lists','Växtlistor','Plantenlijsten'),pjListsHTML(p,ed),'notes')+
+    sec(tr('Project notes','Projektanteckningar','Projectnotities'),pjCommentsHTML(p,ed),'notes')+
+    sec(tr('Members','Medlemmar','Leden'),pjMembersHTML(p),'members')+
+    (own?'<div class="acts" data-gsec="site" style="margin:12px 0"><button type="button" class="btn sm danger" data-act="pj-trash">'+esc(tr('Move project to the trash','Flytta projektet till papperskorgen','Project naar de prullenbak'))+'</button></div>':'')+
+    '<div class="old-only">'+neu+'</div><div data-gsec="site">'+pjUnassignedHTML()+'</div>';
 }
 async function pjCreate(){
   const n=($('#pjNew')||{}).value;const name=String(n||'').trim();if(!name){toast(tr('Give the project a name.','Ge projektet ett namn.','Geef het project een naam.'),'err');return}

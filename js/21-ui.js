@@ -74,6 +74,7 @@ function show(v){
   if(v==='planting')updatePlHist();
   if(v==='plan')updatePlan();
   if(v==='mplan')updateMPlan();
+  if(typeof abShown==='function')abShown(v);
   if(v==='capture'){updateCapture();if(!QC.pos)qcLocate()}
   if(v==='lists')updateLists();
   if(v==='help')updateHelp();
@@ -86,6 +87,7 @@ function show(v){
   window.scrollTo(0,0);
 }
 function route(){const h=(location.hash||'#home').slice(1);
+  if(typeof abRoute==='function'&&abRoute(h==='#'?'':h))return;
   if(h.indexOf('s-')===0){setSel(h.slice(2));show('sheet');return}
   if(h.indexOf('l-')===0){openList=h.slice(2);show('lists');return}
   if(h.indexOf('p-')===0){openPl=h.slice(2);phState.open='';show('planting');return}
@@ -95,7 +97,7 @@ function route(){const h=(location.hash||'#home').slice(1);
  show(['home','overview','add','sheet','gaps','trash','me','compare','calendar','pick','plantings','projects','lists','help','autofill','admin','join','capture'].indexOf(h)>=0?h:'home')}
 function go(v){if(location.hash==='#'+v)show(v);else location.hash=v}
 function refresh(){derive();revCompute();updateAdminBadge();if(!$('#v-admin').hidden)updateAdmin();updateOverview();if(!$('#v-home').hidden)updateHome();if(!$('#v-gaps').hidden)updateGaps();if(!$('#v-me').hidden)updateMe();if(!$('#v-compare').hidden)updateCompare();if(!$('#v-calendar').hidden)updateCalendar();if(!$('#v-pick').hidden)updatePick();if(!$('#v-plantings').hidden)updatePlantings();if(!$('#v-projects').hidden)updateProjects();if(!$('#v-planting').hidden)updatePlHist();if(!$('#v-plan').hidden)updatePlan();if(!$('#v-mplan').hidden)updateMPlan();if(!$('#v-lists').hidden)updateLists();if(!$('#v-help').hidden)updateHelp();updateTrash();if(!$('#v-sheet').hidden)updateSheet();
-  $('#spNames').innerHTML=species.map(s=>'<option value="'+esc(s.latin)+'"></option>').join('');updateHint()}
+  $('#spNames').innerHTML=species.map(s=>'<option value="'+esc(s.latin)+'"></option>').join('');updateHint();if(typeof abRefresh==='function')abRefresh()}
 function arm(btn,run){
   if(btn.dataset.armed){clearTimeout(btn._t);delete btn.dataset.armed;btn.textContent=btn.dataset.label;run();return}
   btn.dataset.armed='1';btn.dataset.label=btn.textContent;btn.textContent=tr('Confirm','Bekräfta');

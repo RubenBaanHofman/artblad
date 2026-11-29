@@ -8,6 +8,7 @@ Until 2.4.7 all logic was one file, `app.js`. Since 2.5.0 the same code is split
 - **Order matters only for code that runs while the page loads** (top-level statements and functions they call). That code may only use names from the same or an earlier part. `dev/check_parts.mjs` checks this.
 - Everything runs in strict mode (`'use strict'` at the top of each part).
 - `22-init.js` starts the app and must stay last.
+- 2.15.0: the new layout lives in `../ab.css` and parts 21a–21d, switched by `<html data-ui="new|old">` (stored as `ab.ui`; theme as `ab.theme`). Do not use `data-layout`: the print-sheet layout buttons use it. The older test suites run in the old layout (`dev/stub.js` sets `ab.ui=old` unless `window.__abNew`).
 - Parts whose name starts with `svc-` hold the code that talks to an outside service (see the Dependencies tab in the improvement document). Since 2.6.0 every address lives in `SERVICE_DEFAULTS` (end of `01-core.js`) and is called through `svcFetch`, so a provider can be swapped or switched off in `config.js` (`SERVICES: { tiles: { url: "…" }, gbif: false }`) without changing code. The admin page has a Service check that tests them all.
 - `sw.js` (next to `index.html`, since 2.6.0) lets the app open without a connection. It always tries the network first, so it never holds back an update.
 
@@ -49,8 +50,13 @@ Until 2.4.7 all logic was one file, `app.js`. Since 2.5.0 the same code is split
 | `19f-mapplan2.js` | Garden plan on the map, plan B (2.12.0): planting lines with spacing and strips, structures, supports, paths, water, illustrated view, Log as planted, typed lengths, repeat, phone view | 233 |
 | `19g-mapplan3.js` | Garden plan on the map, plan C (2.13.0): aerial photo (PDOK live in NL, Esri World Imagery live elsewhere with ESRI_API_KEY), elevation request (Markhöjdmodell / AHN via the backup job), hill-shade, contours, slope and aspect, sun position and shadows | 148 |
 | `19h-mapplan4.js` | Garden plan on the map, plan D (2.14.0): tape measure (place by two distances), print to scale (SVG, A4/A3, scale bar, north arrow, plant list), picture to share (PNG, privacy defaults), CSV lists, GeoJSON/KML export and import, archive preview | 357 |
+| `19i-mapplan5.js` | Garden plan as places (2.15.0): the Block kind, a drawn bed/zone/row/block becomes a place, the one-time link list, the "Plan ▾" menu and the tape measure on the phone | 70 |
 | `20-lists.js` | Shared lists, who and when, trash, display name, manual | 106 |
 | `21-ui.js` | Home, navigation, events, sign-in, roles and realtime | 377 |
+| `21a-ab-core.js` | New layout (2.15.0): words, icons, component builders, TabBar/SideNav, routes, old-layout switch, themes, primary garden, trash notice, status line, offline outbox, Record sheet, photo-rights question | 253 |
+| `21b-ab-fit.js` | Evidence counted in gardens, the five-factor fit, snapshots at planting, limit tests, the planting minimum | 158 |
+| `21c-ab-garden.js` | Garden screen, season check, Start a garden, garden settings tabs, More, Choose | 235 |
+| `21d-ab-species.js` | Species list chips, species page (Will it grow here?), plant record extras | 117 |
 | `22-init.js` | Loading screen, start-up and the offline service worker (runs last) | 120 |
 
 
