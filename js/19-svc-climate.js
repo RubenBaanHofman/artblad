@@ -126,12 +126,14 @@ function plPlaceFill(pid,sel){
   s.innerHTML='<option value="">'+esc(tr('– none –','– ingen –','– geen –'))+'</option>'+ps.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
 function plCvFill(ck){const s=bySid.get($('#plSp').value);$('#plCv').innerHTML=cvOptions(s,ck,tr('Species / unknown cultivar','Arten / okänd sort','Soort / onbekende cultivar'));$('#plCv').value=ck&&s&&s.cvs.some(c=>c.ck===ck)?ck:'';$('#plCvNew').hidden=true;$('#plCvNew').value=''}
-function plFormOpen(p,sid,cv,kind){
+function plFormOpen(p,sid,cv,kind,blank){
   plState.edit=p?p.id:null;plState.kind=p?(isEnc(p)?'encounter':''):(kind||'');
   {const t=plState.kind==='encounter'?'enc':'rec';if(plState.tab!==t&&!$('#v-plantings').hidden){plState.tab=t;updatePlantings()}else plState.tab=t}const f=$('#plForm');f.hidden=false;f.classList.toggle('enc',plState.kind==='encounter');
   $('#plSp').innerHTML=species.slice().sort(byName).map(x=>'<option value="'+esc(x.sid)+'">'+esc(dispName(x))+(commonName(x)?' ('+esc(x.latin)+')':'')+'</option>').join('');
-  $('#plSp').value=p?p.sid:(sid||selected||'');$('#plSp').disabled=!!p;
-  plCvFill(p?cvKey(p.cultivar):(cv!=null?cv:((sid||selected)===selected?selCv:'')));
+  // A record of a species Artie has not filled in yet keeps its Latin name in the field (2.15.2).
+  if(p&&!bySid.get(p.sid)){const o=document.createElement('option');o.value=p.sid;o.textContent=p.latin||p.sid;o.dataset.spcNew=p.latin||p.sid;$('#plSp').appendChild(o)}
+  $('#plSp').value=p?p.sid:blank?'':(sid||selected||'');$('#plSp').disabled=!!p;
+  plCvFill(p?cvKey(p.cultivar):blank?'':(cv!=null?cv:((sid||selected)===selected?selCv:'')));
   $('#plPlace').value=p?p.place||'':'';{const lb=$('#plLabel');if(lb)lb.value=p?p.label||'':''}
   // Since 2.7.0 every planting record belongs to a project (Ruben, 17 Nov). Encounters (plants seen elsewhere) stay shared.
   // No project yet, or a new one wanted: "New project…" with a name field; the project is made when the record is saved.
@@ -149,17 +151,22 @@ function plFormOpen(p,sid,cv,kind){
   $('#plPlaces').innerHTML=places.map(x=>'<option value="'+esc(x)+'"></option>').join('');
   const srcs=[...new Set(state.obs.filter(o=>o.kind==='source').map(o=>o.supplier).filter(Boolean))].sort();
   $('#plSources').innerHTML=srcs.map(x=>'<option value="'+esc(x)+'"></option>').join('');
-  f.scrollIntoView({block:'nearest'});$('#plPlace').focus();
+  f.scrollIntoView({block:'nearest'});
+  // 2.15.2: a new record without a species starts in the species field, so typing comes first.
+  {const w=$('#plSp')._spc;if(!p&&w&&!$('#plSp').value)w.input.focus();else $('#plPlace').focus()}
 }
 async function plSave(){
-  const sid=$('#plSp').value,x=bySid.get(sid);if(!x){toast(tr('Choose a species.','Välj en art.'),'err');return}
+  // 2.15.2: a new species typed as a Latin name is saved with that name and goes on Artie's waitlist (see 21f).
+  const sid=$('#plSp').value,x=bySid.get(sid),nw=!x&&typeof spcNewOf==='function'?spcNewOf($('#plSp')):null;
+  if(!x&&!nw){toast(tr('Choose a species: start typing its name.','Välj en art: börja skriva namnet.','Kies een soort: begin de naam te typen.'),'err');const i=$('#plSp')._spc;if(i)i.input.focus();return}
+  const latin=x?x.latin:nw.latin;
   const enc=plState.kind==='encounter';
   const cv=enc?'':cvRead('#plCv','#plCvNew',x);if(cv===null){toast(tr('Type the cultivar name.','Skriv sortnamnet.','Typ de cultivarnaam.'),'err');return}
   const old=plState.edit&&(state.plantings||[]).find(p=>p.id===plState.edit);
   const geo=$('#plGeo').value.split(',').map(v=>parseFloat(v));
   const st=$('#plStatus').value;
-  const doc=enc?{kind:'encounter',sid,latin:x.latin,place:$('#plPlace').value.trim(),date:$('#plDate').value||today(),status:st,established:!!($('#plEstab')||{}).checked,checks:old&&old.checks?old.checks.slice():[],createdAt:old?old.createdAt:Date.now()}
-    :{sid,latin:x.latin,place:$('#plPlace').value.trim(),date:$('#plDate').value||today(),count:$('#plCount').value?Number($('#plCount').value):null,
+  const doc=enc?{kind:'encounter',sid,latin,place:$('#plPlace').value.trim(),date:$('#plDate').value||today(),status:st,established:!!($('#plEstab')||{}).checked,checks:old&&old.checks?old.checks.slice():[],createdAt:old?old.createdAt:Date.now()}
+    :{sid,latin,place:$('#plPlace').value.trim(),date:$('#plDate').value||today(),count:$('#plCount').value?Number($('#plCount').value):null,
     source:$('#plSource').value.trim(),status:st,notes:$('#plNotes').value.trim(),checks:old&&old.checks?old.checks.slice():[],createdAt:old?old.createdAt:Date.now()};
   // Everything recorded later (winters, summers, harvests, field notes) stays with the record when it is edited.
   if(old)['winters','summers','harvests','log','plan','geo','atPlanting','limitTest','limitOff'].forEach(k=>{if(old[k])doc[k]=old[k]});
@@ -184,7 +191,18 @@ async function plSave(){
   if(old&&old.status!==st)doc.checks.push({date:today(),status:st,note:''});
   if(enc&&old&&old.clim&&old.lat===doc.lat&&old.lng===doc.lng)doc.clim=old.clim;
 let climFail=false;if(enc&&doc.established&&!doc.clim&&isFinite(doc.lat)){toast(tr('Looking up the winter climate…','Hämtar vinterklimatet…','Winterklimaat opzoeken…'));if(await plClimFor(doc)===null)climFail=true}
-  try{await Data.saveRow('plantings',plState.edit,doc);$('#plForm').hidden=true;plState.edit=null;toast(climFail?tr('Encounter saved. Winter climate: ','Fyndet sparat. Vinterklimat: ','Vondst opgeslagen. Winterklimaat: ')+omErrMsg(OM_LAST_ERR)+' '+tr('Use “Look up climate” later.','Använd ”Hämta klimat” senare.','Gebruik later “Klimaat opzoeken”.'):enc?(doc.clim?tr('Encounter saved: ','Fyndet sparat: ','Vondst opgeslagen: ')+climTxt(doc.clim):tr('Encounter saved','Fyndet sparat','Vondst opgeslagen')):tr('Planting saved','Plantering sparad'),climFail?'err':'');updatePlantings()}catch(e){toast(errMsg(e),'err')}
+  try{await Data.saveRow('plantings',plState.edit,doc);$('#plForm').hidden=true;plState.edit=null;toast(climFail?tr('Encounter saved. Winter climate: ','Fyndet sparat. Vinterklimat: ','Vondst opgeslagen. Winterklimaat: ')+omErrMsg(OM_LAST_ERR)+' '+tr('Use “Look up climate” later.','Använd ”Hämta klimat” senare.','Gebruik later “Klimaat opzoeken”.'):enc?(doc.clim?tr('Encounter saved: ','Fyndet sparat: ','Vondst opgeslagen: ')+climTxt(doc.clim):tr('Encounter saved','Fyndet sparat','Vondst opgeslagen')):tr('Planting saved','Plantering sparad'),climFail?'err':'');updatePlantings()}catch(e){toast(errMsg(e),'err');return}
+  if(nw&&!old)spcArtieToast(nw.latin,enc);
+}
+// After saving a record with a new species: put it on Artie's waitlist and say what happened.
+async function spcArtieToast(latin,enc){
+  const r=await spcAskArtie(latin),saved=enc?tr('Encounter saved. ','Fyndet sparat. ','Vondst opgeslagen. '):tr('Planting saved. ','Planteringen sparad. ','Aanplant opgeslagen. ');
+  const m={added:tr(' is on Artie’s waitlist.',' står på Arties väntelista.',' staat op de wachtlijst van Artie.'),duplicate:tr(' was already on Artie’s waitlist.',' stod redan på Arties väntelista.',' stond al op de wachtlijst van Artie.'),
+    filled:tr(' has already been filled in by Artie.',' är redan ifylld av Artie.',' is al ingevuld door Artie.'),
+    notallowed:tr(': only contributors can ask Artie. Ask an admin to add it.',': bara bidragsgivare kan fråga Artie. Be en admin lägga till den.',': alleen bijdragers kunnen Artie vragen. Vraag een beheerder om hem toe te voegen.'),
+    queued:tr(' goes on Artie’s waitlist when you are online.',' hamnar på Arties väntelista när du är online.',' komt op de wachtlijst van Artie zodra je online bent.'),
+    error:tr(': could not reach Artie’s waitlist. Ask an admin to add it.',': kunde inte nå Arties väntelista. Be en admin lägga till den.',': de wachtlijst van Artie was niet bereikbaar. Vraag een beheerder om hem toe te voegen.')};
+  toast(saved+latin+(m[r]||m.error),r==='added'||r==='duplicate'||r==='filled'||r==='queued'?'':'err');
 }
 async function plSetStatus(id,st,note){
   const p=(state.plantings||[]).find(x=>x.id===id);if(!p||!st)return;

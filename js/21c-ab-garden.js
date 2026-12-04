@@ -113,7 +113,7 @@ scSave=async function(){
 };
 
 /* ---------- New planting (planting minimum handled on save) ---------- */
-function abNewPlanting(){const g=abCur();if(g)pjSet(g.id);go('plantings');setTimeout(()=>{plFormOpen(null,'','','');const s=$('#plProj');if(s&&g){s.value=g.id;s.dispatchEvent(new Event('change',{bubbles:true}))}},80)}
+function abNewPlanting(){const g=abCur();if(g)pjSet(g.id);go('plantings');setTimeout(()=>{plFormOpen(null,'','','',true);const s=$('#plProj');if(s&&g){s.value=g.id;s.dispatchEvent(new Event('change',{bubbles:true}))}},80)}
 
 /* ---------- Start a garden (any time) ---------- */
 const AB_ST={step:1,name:'',lat:'',lng:'',place:{name:'',kind:'bed',sun:'',moist5:'',soil:'',ph:''},busy:false,id:''};

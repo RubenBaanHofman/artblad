@@ -58,6 +58,7 @@ Until 2.4.7 all logic was one file, `app.js`. Since 2.5.0 the same code is split
 | `21c-ab-garden.js` | Garden screen, season check, Start a garden, garden settings tabs, More, Choose | 235 |
 | `21d-ab-species.js` | Species list chips, species page (Will it grow here?), plant record extras | 117 |
 | `21e-ab-garden2.js` | Garden v2 (2.15.1): map preview of the newest current plan with plant dots (Map · Aerial · Plan, filters, selection, laptop list), the garden calendar, #gplants route | 224 |
+| `21f-sp-combo.js` | Type to choose a species or plant (2.15.2): every `<select data-spc>` becomes a typing field (Latin, EN, SV, NL, no accents needed); `data-spc="new"` offers a new Latin name checked in GBIF, saved and sent to Artie's waitlist (queued offline) | 163 |
 | `22-init.js` | Loading screen, start-up and the offline service worker (runs last) | 120 |
 
 

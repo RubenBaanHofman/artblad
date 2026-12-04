@@ -111,7 +111,7 @@ function mpSide(){
     let h='<h3 class="hsub">'+esc(mpK(s.kind))+'</h3>';
     h+='<label class="f"><span class="fl">'+esc(tr('Name','Namn','Naam'))+'</span><input data-mp="name" type="text" maxlength="60" value="'+esc(s.name||'')+'"'+ro+'></label>';
     if(s.kind==='plant'||s.kind==='pline'){
-      h+='<label class="f"><span class="fl">'+esc(tr('Species','Art','Soort'))+'</span><select data-mp="sid"'+ro+'><option value="">–</option>'+species.slice().sort(byName).map(x=>'<option value="'+esc(x.sid)+'"'+(x.sid===s.sid?' selected':'')+'>'+esc(dispName(x))+'</option>').join('')+'</select></label>'+
+      h+='<label class="f"><span class="fl">'+esc(tr('Species','Art','Soort'))+'</span><select data-mp="sid" data-spc'+ro+'><option value="">–</option>'+species.slice().sort(byName).map(x=>'<option value="'+esc(x.sid)+'"'+(x.sid===s.sid?' selected':'')+'>'+esc(dispName(x))+'</option>').join('')+'</select></label>'+
         '<label class="f"><span class="fl">'+esc(tr('Cultivar','Sort','Cultivar'))+'</span><input data-mp="cultivar" type="text" maxlength="60" value="'+esc(s.cultivar||'')+'"'+ro+'></label>';
       if(s.kind==='plant'){const sp=mpSpread(Object.assign({},s,{spread:''}));
       h+='<label class="f"><span class="fl">'+esc(tr('Mature width (m)','Full bredd (m)','Volgroeide breedte (m)'))+'</span><input data-mp="spread" type="number" min="0.05" max="40" step="0.05" value="'+esc(s.spread||'')+'" placeholder="'+esc(sp?numTxt(sp):tr('unknown','okänd','onbekend'))+'"'+ro+'></label>'}

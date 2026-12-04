@@ -200,7 +200,7 @@ document.addEventListener('click',e=>{
   if(act==='ab-rec-photo'){abRecordClose();go('capture');return}
   if(act==='ab-rec-plant'){abRecordClose();abNewPlanting();return}
   if(act==='ab-rec-harvest'){abPickPlant('harvest');return}
-  if(act==='ab-rec-seen'){abRecordClose();go('plantings');setTimeout(()=>plFormOpen(null,'','','encounter'),60);return}
+  if(act==='ab-rec-seen'){abRecordClose();go('plantings');setTimeout(()=>plFormOpen(null,'','','encounter',true),60);return}
   if(act==='ab-rec-low'){abRecordClose();const g=abCur();if(g)pjSet(g.id);abGtab='site';location.hash='gset';setTimeout(()=>{const x=$('#ownT')||$('[data-act="own-add"]');if(x)x.scrollIntoView({block:'center'})},300);return}
   if(act==='ab-rec-to'){abRecordClose();phState.open=a.dataset.k;location.hash='p-'+a.dataset.id;return}
   if(abClick2(act,a,e))return;
