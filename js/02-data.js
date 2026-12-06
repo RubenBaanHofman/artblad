@@ -9,6 +9,10 @@ const COLS='id,data,author,updated_by,updated_at,deleted_at,deleted_by,created_a
 // Without v9 the column is missing: then they are read as before and projects stay switched off (PROJ_ON).
 let PROJ_ON=false,EVID=null,SEVID=null,PLANS_ON=false,EV2=null;
 async function fetchAllP(t){try{return await fetchAll(t,COLS+',project_id')}catch(e){if(/project_id|42703|PGRST204/.test(String((e&&(e.message||e.code))||'')))return fetchAll(t);throw e}}
+// Database update v22 (app 2.15.3): lists get a visibility (private, garden, everyone). Without v22 the column is
+// missing: lists are read as before (LISTVIS_ON false) and the app shows them as before (garden or everyone).
+let LISTVIS_ON=false;
+async function fetchAllL(){try{const r=await fetchAll('lists',COLS+',project_id,visibility');LISTVIS_ON=true;return r}catch(e){LISTVIS_ON=false;return fetchAllP('lists')}}
 async function fetchAll(t,cols){let out=[],from=0;for(;;){const r=await SB.from(t).select(cols||COLS).order('id').range(from,from+999);if(r.error)throw r.error;out=out.concat(r.data);if(r.data.length<1000)break;from+=1000}return out}
 // Fixed species numbers from the database (update v8, since 2.5.1); null when not available (then the list order is used).
 let SPNO=null;
@@ -24,7 +28,7 @@ let OFFLINE_AT=0; // when the copy on screen was saved; 0 = live data
 function applyRows(r,adm){
   META.clear();PROFILES.clear();
   (r[2].data||[]).forEach(p=>PROFILES.set(p.user_id,p.display_name));
-  const keep=(rows,kind)=>rows.map(x=>{META.set(x.id,{kind,author:x.author,updatedBy:x.updated_by,updatedAt:x.updated_at,deletedAt:x.deleted_at,deletedBy:x.deleted_by,createdAt:x.created_at,project:x.project_id||''});const o=Object.assign({id:x.id},x.data);if(x.project_id!==undefined)o.project=x.project_id||'';return o});
+  const keep=(rows,kind)=>rows.map(x=>{META.set(x.id,{kind,author:x.author,updatedBy:x.updated_by,updatedAt:x.updated_at,deletedAt:x.deleted_at,deletedBy:x.deleted_by,createdAt:x.created_at,project:x.project_id||''});const o=Object.assign({id:x.id},x.data);if(x.project_id!==undefined)o.project=x.project_id||'';if(x.visibility!==undefined)o.visibility=x.visibility;return o});
   const E=keep(r[0],'entry').map(e=>e.fields?lenNorm(Object.assign(e,{fields:normFields(e.fields)})):e),O=keep(r[1],'obs'),live=x=>!META.get(x.id).deletedAt;
   state.entries=E.filter(live);state.obs=O.filter(live);state.trashE=E.filter(x=>!live(x));state.trashO=O.filter(x=>!live(x));
   const Pl=keep(r[3],'planting'),Li=keep(r[4],'list');state.plantings=Pl.filter(live);state.lists=Li.filter(live);state.trashP=Pl.filter(x=>!live(x));state.trashL=Li.filter(x=>!live(x));
@@ -54,7 +58,7 @@ async function loadAll(){
   if(!SB)return;
   try{
     const adm=isAdmin(),soft=q=>Promise.resolve(q).then(x=>x,e=>({error:e}));
-    const r=await Promise.all([fetchAll('entries'),fetchAll('obs'),SB.from('profiles').select('user_id,display_name'),CANW?fetchAllP('plantings').catch(()=>[]):[],CANW?fetchAllP('lists').catch(()=>[]):[],fetchAllP('comments').catch(()=>[]),
+    const r=await Promise.all([fetchAll('entries'),fetchAll('obs'),SB.from('profiles').select('user_id,display_name'),CANW?fetchAllP('plantings').catch(()=>[]):[],CANW?fetchAllL().catch(()=>[]):[],fetchAllP('comments').catch(()=>[]),
       adm?soft(SB.rpc('review_state')):null,adm?soft(SB.from('autofill_requests').select('sid,latin,n,status,first_requested_at,last_requested_at,sent_at').order('first_requested_at')):null,
       soft(SB.from('species_numbers').select('sid,no')),fetchAll('projects').catch(()=>null),soft(SB.from('project_members').select('project_id,user_id,role')),soft(SB.rpc('artblad_evidence')),soft(SB.rpc('artblad_summer_evidence')),fetchAllP('plans').catch(()=>null),soft(SB.rpc('artblad_evidence_v2')),soft(SB.from('user_prefs').select('primary_project'))]);
     if(r[2].error)throw r[2].error;
@@ -81,6 +85,8 @@ const PROJ_TABLES=['plantings','lists','comments','plans'];
 function projRow(table,id,doc){
   const row={id,data:doc};
   if(PROJ_TABLES.indexOf(table)>=0&&doc&&Object.prototype.hasOwnProperty.call(doc,'project')){const d=Object.assign({},doc);const pj=d.project||null;delete d.project;row.data=d;if(PROJ_ON)row.project_id=pj}
+  // v22: a list's visibility is its own column (the read rules use it), never part of the document.
+  if(table==='lists'&&row.data&&Object.prototype.hasOwnProperty.call(row.data,'visibility')){const d=Object.assign({},row.data);const v=d.visibility;delete d.visibility;row.data=d;if(LISTVIS_ON&&['private','garden','everyone'].indexOf(v)>=0)row.visibility=v}
   return row;
 }
 const Data={

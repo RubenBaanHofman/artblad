@@ -5,9 +5,13 @@
 const PIC={
   'light:sun':'<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
   'light:part':'<circle cx="10" cy="10" r="4"/><path d="M10 2.5v2M2.5 10h2M4.7 4.7l1.4 1.4M15.3 4.7l-1.4 1.4"/><path d="M8.5 19.5h10a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.3A2.9 2.9 0 0 0 8.5 19.5z" fill="var(--surface)"/>',
-  'light:shade':'<path d="M12 3c-4 0-7 3-7 6.5 0 2.5 1.6 4.6 3.9 5.5H12h3.1c2.3-.9 3.9-3 3.9-5.5C19 6 16 3 12 3z"/><path d="M12 15v6"/>',
+  // 5 Dec 2026 (design system): shade is a cloud.
+  'light:shade':'<path d="M6.5 18.5h11a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.9 1.2A3.4 3.4 0 0 0 6.5 18.5z"/>',
   'moist:1':'<path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/>',
+  // 2.15.3: steps 2 and 4 (a quarter and three quarters full), between dry (1), fresh (3) and wet (5).
+  'moist:2':'<path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/><path d="M7.4 16.5h9.2a5.5 5.5 0 0 1-9.2 0z" fill="currentColor"/>',
   'moist:3':'<path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/><path d="M6.7 14.2h10.6a5.5 5.5 0 0 1-10.6 0z" fill="currentColor"/>',
+  'moist:4':'<path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/><path d="M8.3 9.5h7.4c1.1 1.5 1.8 2.8 1.8 4a5.5 5.5 0 0 1-11 0c0-1.2.7-2.5 1.8-4z" fill="currentColor"/>',
   'moist:5':'<path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z" fill="currentColor"/>',
   'layer:canopy':'<path d="M12 2.5c4.5 0 8 2.8 8 6.7 0 2.7-2.3 4.5-5 4.5H9c-2.7 0-5-1.8-5-4.5C4 5.3 7.5 2.5 12 2.5z"/><path d="M12 13.7V21.5M9 21.5h6"/>',
   'layer:sub':'<circle cx="12" cy="9" r="5.5"/><path d="M12 14.5v7M9.5 21.5h5"/>',
@@ -29,7 +33,7 @@ const picSvg=(k,t)=>PIC[k]?'<svg class="pic" viewBox="0 0 24 24" fill="none" str
 function pictos(s,max){
   const m=s.m,out=[],lab=(opts,k)=>{const o=opts.find(x=>x.k===k);return o?trs(o.en,o.sv):k};
   (m.light||[]).forEach(k=>out.push(picSvg('light:'+k,trs('Light','Ljus')+': '+lab(LIGHT,k))));
-  if(m.moist){const lv=m.moist<=2?1:m.moist>=4?5:3;out.push(picSvg('moist:'+lv,trs('Moisture','Fukt')+' '+m.moist+'/5'))}
+  if(m.moist){const lv=Math.max(1,Math.min(5,Math.round(m.moist)));out.push(picSvg('moist:'+lv,trs('Moisture','Fukt')+' '+m.moist+'/5'))}
   (m.layer||[]).forEach(k=>out.push(picSvg('layer:'+k,trs('Layer','Skikt')+': '+lab(LAYER,k))));
   (m.uses||[]).filter(k=>PIC['uses:'+k]).slice(0,4).forEach(k=>out.push(picSvg('uses:'+k,trs('Use','Användning')+': '+lab(USES_ALL,k))));
   const h=out.filter(Boolean).slice(0,max||12);

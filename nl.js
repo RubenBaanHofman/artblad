@@ -29,7 +29,7 @@ window.ARTBLAD_NL={"Summers":"Zomers","All cultivars follow the species.":"Alle 
 "pH":"pH","Tolerates":"Verdraagt","USDA":"USDA","SE zone":"SE-zone","Zone":"Zone","Zones":"Zones",
 "Edible part / notes":"Eetbaar deel / notities","Edible / notes":"Eetbaar / notities","Planted at":"Geplant bij",
 "Common name":"Engelse naam","English name":"Engelse naam","Latin name":"Latijnse naam","Swedish name":"Zweedse naam","Dutch name":"Nederlandse naam",
-"Family":"Familie","No.":"Nr.","Type":"Type","Status":"Status","OBSERVATIONS LOG":"WAARNEMINGENLOG",
+"Family":"Familie","Other names and synonyms (only for search; separate with commas)":"Andere namen en synoniemen (alleen om te zoeken; scheid met komma's)","No.":"Nr.","Type":"Type","Status":"Status","OBSERVATIONS LOG":"WAARNEMINGENLOG",
 "Date":"Datum","Plot":"Plek","Observation":"Waarneming","Photo":"Foto","Native size":"Natuurlijke grootte","Habitat":"Habitat","Habit":"Groeiwijze","Product":"Product",
 "Entries disagree":"Invoeren verschillen","Woody":"Houtig","Herbaceous":"Kruidachtig","Example":"Voorbeeld","example":"voorbeeld",
 "entry":"invoer","entries":"invoeren","Entries":"Invoeren","Not yet filled":"Nog niet ingevuld","Only my favourites":"Alleen mijn favorieten",

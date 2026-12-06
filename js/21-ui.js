@@ -2,7 +2,13 @@
 // Part 21 of 22; all parts share one scope and load in order from index.html (see js/README.md).
 'use strict';
 /* ---------- home ---------- */
-const textHit=(s,q)=>{q=String(q).toLowerCase();return [s.latin,s.m.en,s.m.sv,s.m.nl,s.m.family].concat((s.cvs||[]).map(c=>c.cv)).some(x=>x&&String(x).toLowerCase().indexOf(q)>=0)};
+// Fix list F4 (5 Dec): other names and synonyms (field syn, comma-separated) are searched but not shown on sheets.
+const synList=s=>String((s&&s.m&&s.m.syn)||'').split(/[,;\n]/).map(x=>x.trim()).filter(Boolean);
+const synNorm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[×x] /g,'').replace(/\s+/g,' ').trim();
+// The synonym a search hits when the main names do not (for the "synonym" marker), else ''.
+function synHit(s,q){const n=synNorm(q);if(!n||!s||!s.m)return '';const main=[s.latin,s.m.en,s.m.sv,s.m.nl,s.m.family].concat((s.cvs||[]).map(c=>c.cv)).map(synNorm);
+  const ws=n.split(' ');if(ws.every(w=>main.join(' | ').indexOf(w)>=0))return '';return synList(s).find(x=>ws.every(w=>synNorm(x).indexOf(w)>=0))||''}
+const textHit=(s,q)=>{q=String(q).toLowerCase();return [s.latin,s.m.en,s.m.sv,s.m.nl,s.m.family].concat((s.cvs||[]).map(c=>c.cv)).some(x=>x&&String(x).toLowerCase().indexOf(q)>=0)||!!synHit(s,q)};
 const cvHit=(s,q)=>{q=String(q).toLowerCase().replace(/[‘’'"]/g,'').trim();return q?(s.cvs||[]).find(c=>c.cv.toLowerCase().indexOf(q)>=0):null};
 const MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MONTHS_SV=['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december'];
@@ -191,7 +197,7 @@ document.addEventListener('click',async e=>{
   else if(act==='pj-place-del'){const p=pjActive();if(p)arm(a,()=>pjSaveDoc(p,{places:(p.places||[]).filter(y=>y.id!==a.dataset.id)},tr('Place removed; its records keep their text place','Platsen borttagen; dess poster behåller sin textplats','Plek verwijderd; de records houden hun tekstplek')))}
   else if(act==='pj-mem-add'){pjMemberAdd()}
   else if(act==='pj-mem-del'){arm(a,()=>pjMemberDel(a.dataset.uid))}
-  else if(act==='pj-leave'){arm(a,()=>pjMemberDel(meUid()))}
+  else if(act==='pj-leave'){arm(a,()=>typeof abLeave==='function'?abLeave():pjMemberDel(meUid()))}
   else if(act==='pj-cmt'){const p=pjActive(),t=($('#pjCmt')||{}).value||'';if(p&&t.trim()){Data.saveRow('comments',null,{text:t.trim(),createdAt:Date.now(),project:p.id}).then(()=>toast(tr('Note posted','Anteckning skickad','Notitie geplaatst')),e=>toast(errMsg(e),'err'))}}
   else if(act==='pj-list-new'){const p=pjActive();if(p)Data.saveRow('lists',null,{name:tr('Plant list','Växtlista','Plantenlijst')+' '+pjName(p.id),description:'',sids:[],createdAt:Date.now(),project:p.id}).then(id=>{location.hash='l-'+id},e=>toast(errMsg(e),'err'))}
   else if(act==='pj-goto'){const p=pjActive();if(!p)return;if(a.dataset.to==='plantings'){plState.proj=p.id;go('plantings')}else{calState.set='proj';go('calendar')}}

@@ -108,13 +108,13 @@ let AB_PRIMARY=null; // from user_prefs; null = not known (offline or no v16)
 const abGardens=()=>(state.projects||[]).slice().sort((a,b)=>String(pjName(a.id)).localeCompare(String(pjName(b.id))));
 function abPrimary(){
   const gs=state.projects||[];if(!gs.length)return null;
-  const id=AB_PRIMARY&&pjById(AB_PRIMARY)?AB_PRIMARY:(store.get('ab.lastgarden')&&pjById(store.get('ab.lastgarden'))?store.get('ab.lastgarden'):abGardens()[0].id);
+  const id=AB_PRIMARY&&pjById(AB_PRIMARY)?AB_PRIMARY:(store.get('ab.primary')&&pjById(store.get('ab.primary'))?store.get('ab.primary'):abGardens()[0].id);
   return pjById(id);
 }
 // The garden shown on Garden: the one chosen in the switcher this session, else the primary one.
 function abCur(){const p=PJ&&pjById(PJ);return p||abPrimary()}
 async function abSetPrimary(id){
-  AB_PRIMARY=id;store.set('ab.lastgarden',id);
+  AB_PRIMARY=id;store.set('ab.primary',id);store.set('ab.lastgarden',id);
   if(SB&&meUid()){try{const r=await SB.from('user_prefs').upsert({user_id:meUid(),primary_project:id,updated_at:new Date().toISOString()});if(r.error)throw r.error;
     toast(tr('Primary garden: ','Huvudträdgård: ','Hoofdtuin: ')+pjName(id))}catch(e){toast(tr('Saved on this device only (database update v16 missing or offline).','Sparat bara på den här enheten (databasuppdatering v16 saknas eller offline).','Alleen op dit apparaat bewaard (database-update v16 ontbreekt of offline).'),'err')}}
   abNav();if(AB_VIEW==='garden')abGarden();if(AB_VIEW==='more')abMore();
@@ -186,8 +186,10 @@ function abPickPlant(kind){
   const g=abCur();if(!g)return;const list=pjPlantings(g.id).filter(p=>['alive','struggling','thriving'].indexOf(p.status||'alive')>=0).sort((a,b)=>plTitle(a).localeCompare(plTitle(b)));
   const el=$('#abSheet');if(!el)return;
   el.querySelector('.ab-sheet').innerHTML='<div class="ab-sheet-grab"></div><h2 class="ab-title" style="font-size:24px;margin:0 0 12px">'+esc(tr('Which plant?','Vilken planta?','Welke plant?'))+'</h2>'+
-    (list.length?'<div class="ab-list">'+list.map(p=>abRow(esc(plTitle(p)),esc(plPlaceName(p)||''),abStatus(p.status),{act:'ab-rec-to',attrs:' data-id="'+esc(p.id)+'" data-k="'+kind+'"'})).join('')+'</div>':'<p class="ab-note">'+esc(tr('No living plants in this garden yet.','Inga levande plantor i den här trädgården ännu.','Nog geen levende planten in deze tuin.'))+'</p>')+
+    (list.length?'<label class="ab-field">'+esc(tr('Type the name of the plant','Skriv plantans namn','Typ de naam van de plant'))+'<select id="abPickPl" data-spc data-spc-kind="plant" data-k="'+kind+'"><option value=""></option>'+list.map(p=>'<option value="'+esc(p.id)+'">'+esc(plTitle(p)+(plPlaceName(p)?' · '+plPlaceName(p):''))+'</option>').join('')+'</select></label>'+
+      '<p class="ab-label" style="margin-top:12px">'+esc(tr('Or tap it','Eller tryck på den','Of tik erop'))+'</p><div class="ab-list">'+list.map(p=>abRow(esc(plTitle(p)),esc(plPlaceName(p)||''),abStatus(p.status),{act:'ab-rec-to',attrs:' data-id="'+esc(p.id)+'" data-k="'+kind+'"'})).join('')+'</div>':'<p class="ab-note">'+esc(tr('No living plants in this garden yet.','Inga levande plantor i den här trädgården ännu.','Nog geen levende planten in deze tuin.'))+'</p>')+
     abBtn(tr('Back','Tillbaka','Terug'),{act:'ab-rec-back',block:true});
+  setTimeout(()=>{const i=el.querySelector('.spcombo input');if(i)i.focus()},60);
 }
 
 /* ---------- clicks of the new layout ---------- */
@@ -251,3 +253,6 @@ function abPhrAttach(doc){
  Data.saveEntry=function(id,doc){return e0.call(Data,id,abPhrAttach(doc))};
  Data.saveObs=function(doc){return o0.call(Data,abPhrAttach(doc))};
  Data.saveRow=function(t,id,doc){return r0.call(Data,t,id,abPhrAttach(doc))};}
+
+// Fix list F1 (5 Dec): Record + > Harvest > "Which plant?" starts with a typing field (21f); choosing opens the record.
+document.addEventListener('change',e=>{const t=e.target;if(!t||t.id!=='abPickPl'||!t.value)return;abRecordClose();phState.open=t.dataset.k;location.hash='p-'+t.value});

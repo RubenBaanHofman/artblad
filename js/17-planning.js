@@ -74,7 +74,7 @@ function updateCalendar(){
   const pjNow=calState.set==='proj'&&pjActive();if(calState.set==='proj'&&!pjNow)calState.set='all';
   const pjSp=pjNow?new Set(pjPlantings(pjNow.id).filter(p=>['dead','removed'].indexOf(p.status)<0).map(p=>p.sid)):null;
   {const b=$('#calSet [data-calset=proj]');if(b){b.hidden=!PROJ_ON||!(state.projects||[]).length;const q=pjActive();b.textContent=q?pjName(q.id):tr('Project','Projekt','Project')}}
-  let pool=pjSp?species.filter(x=>pjSp.has(x.sid)):calState.set==='fav'?species.filter(x=>Fav.has(x.sid)):calState.set==='cmp'?cmp.map(byRef).filter(Boolean):calState.set==='list'?listInView():species;
+  let pool=pjSp?species.filter(x=>pjSp.has(x.sid)):calState.set==='fav'?species.filter(x=>Fav.has(x.sid)):calState.set==='cmp'?cmp.map(byRef).filter(Boolean):calState.set==='list'?listInView():calState.set==='browse'&&typeof abBrShown==='function'?abBrShown():species;
   const acts=CAL_ACT.filter(a=>calState.acts.has(a[0]));
   const list=pool.filter(x=>acts.some(a=>!isEmpty(x.m[a[0]]))||(calState.cv&&(x.cvs||[]).some(c=>acts.some(a=>!isEmpty(c.own[a[0]]))))).sort(byName);
   $$('#calSet button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.calset===calState.set));

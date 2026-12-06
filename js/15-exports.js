@@ -38,16 +38,20 @@ function valText(d,v,form){
   if(d.t==='single'){const o=optsOf(d,form).find(x=>x.k===v);return o?o.en:v}
   return v;
 }
-function exportCsv(){
-  if(!species.length){toast(tr('No species to export yet.','Inga arter att exportera än.','Nog geen soorten om te exporteren.'),'err');return}
+function exportCsv(list){
+  // 2.15.3: Browse species exports only the species shown (list); without a list: all species as before.
+  const SP=Array.isArray(list)?list:species;
+  if(!SP.length){toast(tr('No species to export yet.','Inga arter att exportera än.','Nog geen soorten om te exporteren.'),'err');return}
   const keys=Object.keys(DEF).filter(k=>k!=='photo');
   const q=v=>{v=v==null?'':String(v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const head=['no','latin','form'].concat(keys,['entries','observations']);
-  const rows=[].concat(...species.map(s=>[s].concat(s.cvs))).map(s=>[s.no,s.latin,s.form==='w'?'woody':'herbaceous'].concat(keys.map(k=>{const v=s.m[k];return isEmpty(v)?'':valText(DEF[k],v,s.form)}),[s.entries.length,s.obs.length]));
+  const rows=[].concat(...SP.map(s=>[s].concat(s.cvs))).map(s=>[s.no,s.latin,s.form==='w'?'woody':'herbaceous'].concat(keys.map(k=>{const v=s.m[k];return isEmpty(v)?'':valText(DEF[k],v,s.form)}),[s.entries.length,s.obs.length]));
   saveFile('artblad_species_'+today()+'.csv','﻿'+[head].concat(rows).map(r=>r.map(q).join(',')).join('\n'));
 }
-function exportJson(){
+function exportJson(list){
   const strip=a=>a.map(x=>{const c=Object.assign({},x);return c});
+  // 2.15.3: only the entries and observations of the species shown (Browse species).
+  if(Array.isArray(list)){const ids=new Set(list.map(s=>s.sid));saveFile('artblad_species_'+today()+'.json',JSON.stringify({app:'artblad',exported:new Date().toISOString(),species:list.map(s=>s.sid),entries:strip([].concat(...list.map(s=>s.entries||[]))),obs:strip([].concat(...list.map(s=>s.obs||[])))},null,1));return}
   saveFile('artblad_data_'+today()+'.json',JSON.stringify({app:'artblad',exported:new Date().toISOString(),entries:strip(state.entries),obs:strip(state.obs),plantings:strip(state.plantings||[]),lists:strip(state.lists||[]),comments:strip(state.comments||[])},null,2));
 }
 

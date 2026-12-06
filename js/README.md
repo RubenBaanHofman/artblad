@@ -59,6 +59,11 @@ Until 2.4.7 all logic was one file, `app.js`. Since 2.5.0 the same code is split
 | `21d-ab-species.js` | Species list chips, species page (Will it grow here?), plant record extras | 117 |
 | `21e-ab-garden2.js` | Garden v2 (2.15.1): map preview of the newest current plan with plant dots (Map · Aerial · Plan, filters, selection, laptop list), the garden calendar, #gplants route | 224 |
 | `21f-sp-combo.js` | Type to choose a species or plant (2.15.2): every `<select data-spc>` becomes a typing field (Latin, EN, SV, NL, no accents needed); `data-spc="new"` offers a new Latin name checked in GBIF, saved and sent to Artie's waitlist (queued offline) | 163 |
+| `21g-ab-nav3.js` | Navigation by ownership (2.15.3): TabBar Garden · Browse · Record + · Lists · Contribute, SideNav with Admin dashboard count, account button → More, routes (#garden/…, #browse?mode=, #mylists, #l-<id>, #contribute; #pick/#choose → Fit a site); the old-layout switch is removed | 110 |
+| `21h-ab-hub.js` | Garden hub (2.15.3): tabs Overview · Plan · Calendar · Lists · Notes · Settings (phone: More ▾), month line with the check, map preview with Edit, plant rows, garden lists, Leave via leave_project | 121 |
+| `21i-ab-browse.js` | Browse species (2.15.3): All species · Fit a site · Filter, search in every mode, site sources with tags, fit groups, all filters, sort, ⋯ print/export/calendar, selection bar, phone rows / laptop cards, 60 at a time | 361 |
+| `21j-ab-lists.js` | My lists (2.15.3): index with filters, list page (Share private/garden/everyone, Link, Rename, ⋯), Cards/Table, items {qty, place, note}, Planted, add by typing, selection bar | 144 |
+| `21k-ab-contrib.js` | Contribute (2.15.3): task tiles with counts (family rules kept) and Most wanted gaps from my gardens and lists | 47 |
 | `22-init.js` | Loading screen, start-up and the offline service worker (runs last) | 120 |
 
 

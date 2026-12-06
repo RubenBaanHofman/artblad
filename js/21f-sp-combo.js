@@ -17,7 +17,7 @@ let spcN=0;
 function spcNames(v,text){
   const x=v&&typeof byRef==='function'?byRef(v):null;if(!x)return [text];
   const s=x.parent||x,m=s.m||{};
-  return [text,s.latin,m.en,m.sv,m.nl,m.family,x.cv].concat(x===s?(s.cvs||[]).map(c=>c.cv):[]).filter(Boolean);
+  return [text,s.latin,m.en,m.sv,m.nl,m.family,x.cv].concat(x===s?(s.cvs||[]).map(c=>c.cv):[]).concat(typeof synList==='function'?synList(s):[]).filter(Boolean);
 }
 // The latin name for a typed new species, or null when it is not one (genus and species, letters only).
 function spcLatin(q){if(typeof afParse!=='function')return null;const a=afParse(q);return a&&a.ok&&/^[A-Z]/.test(a.latin)&&/^[A-Za-z×][a-z×-]+ [a-z×-]/.test(a.latin)?a:null}
@@ -34,12 +34,12 @@ function spcFind(sel,q){
   const ws=n.split(' '),hits=[];
   items.forEach(it=>{if(it.v==='')return;const hay=it.nm.join(' | ');if(!ws.every(w=>hay.indexOf(w)>=0))return;
     const r=it.nm.some(x=>x.indexOf(n)===0)?0:it.nm.some(x=>(' '+x).indexOf(' '+ws[0])>=0)?1:2;hits.push([r,it])});
-  return hits.sort((a,b)=>a[0]-b[0]||a[1].i-b[1].i).slice(0,60).map(h=>h[1]);
+  const out=hits.sort((a,b)=>a[0]-b[0]||a[1].i-b[1].i).slice(0,60).map(h=>h[1]);out.forEach(it=>{const s=it.x&&(it.x.parent||it.x);it.syn=s&&typeof synHit==='function'?synHit(s,q):''});return out;
 }
 function spcShow(it){
   const x=it.x;if(!x||!x.latin)return esc(it.t);
   const s=x.parent||x,cm=commonName(s)||(s.m&&(s.m.en||s.m.sv))||'';
-  return '<i>'+esc(s.latin)+'</i>'+(x.cv&&x!==s?' <b>'+esc(cvQ(x.cv))+'</b>':'')+(cm?'<small>'+esc(cm)+'</small>':'');
+  return '<i>'+esc(s.latin)+'</i>'+(x.cv&&x!==s?' <b>'+esc(cvQ(x.cv))+'</b>':'')+(cm?'<small>'+esc(cm)+'</small>':'')+(it.syn?'<small class="spcsyn">'+esc(tr('synonym: ','synonym: ','synoniem: ')+it.syn)+'</small>':'');
 }
 // The text shown in the field for the current value.
 function spcLabel(sel){

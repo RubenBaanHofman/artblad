@@ -82,8 +82,8 @@ function abPvSidePanel(g){
   const recs=pjPlantings(g.id).filter(p=>!isEnc(p)&&p.status!=='removed').sort((a,b)=>plTitle(a).localeCompare(plTitle(b)));
   if(AB_PV.pid!==g.id){AB_PV.pid=g.id;AB_PV.sel='';AB_PV.fitSig=''}AB_PV.plan=abPvPlan(g);AB_PV.dots=abPvDots(g,AB_PV.plan);
   const onMap=new Set(AB_PV.dots.map(d=>d.id));
-  return '<div class="ab-card ab-pv-side"><p class="ab-label">'+esc(tr('Selected on the plan','Vald på planen','Geselecteerd op het plan'))+'</p><div id="abPvSel">'+abPvSelHTML(g)+'</div>'+
-    '<p class="ab-label" style="margin-top:14px">'+esc(tr('All plants','Alla växter','Alle planten'))+' ('+recs.length+')</p><div class="ab-pv-list" id="abPvList">'+recs.map(p=>{const k=abPvKind(p.status||'alive'),on=onMap.has('p:'+p.id);
+  return '<div class="ab-card ab-pv-side"><p class="ab-label">'+esc(tr('Selected','Vald','Geselecteerd'))+'</p><div id="abPvSel">'+abPvSelHTML(g)+'</div>'+
+    '<p class="ab-label" style="margin-top:14px">'+esc(tr('All my plants','Alla mina växter','Al mijn planten'))+'</p><div class="ab-pv-list" id="abPvList">'+recs.map(p=>{const k=abPvKind(p.status||'alive'),on=onMap.has('p:'+p.id);
       return '<button type="button" data-act="ab-pvpick" data-id="p:'+esc(p.id)+'" aria-pressed="'+(AB_PV.sel==='p:'+p.id)+'"'+(on?'':' title="'+esc(tr('Not on the plan or map','Inte på planen eller kartan','Niet op het plan of de kaart'))+'"')+'><span class="ab-pv-dot ab-pv-'+k+'"></span><span>'+esc(plTitle(p))+'<span class="ab-note"> '+esc(plPlaceName(p)||'')+'</span></span>'+(on?'':'<span class="ab-note">–</span>')+'</button>'}).join('')+'</div></div>';
 }
 

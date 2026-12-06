@@ -67,6 +67,7 @@ function spRow(s){
   const sel=cmpMode?'<label class="cmpchk" title="'+esc(tr('Select to compare','Välj för jämförelse'))+'"><input type="checkbox" data-cmpsel="'+esc(s.sid)+'"'+(cmp.indexOf(s.sid)>=0?' checked':'')+' aria-label="'+esc(tr('Compare','Jämför')+' '+dispName(s))+'"></label>':'';
   return '<div class="spw'+(cmpMode?' sel':'')+'">'+sel+'<button type="button" class="sp" data-sid="'+esc(s.sid)+'"><div class="ph" style="--c:'+FCOL[s.form]+'">'+phInner(s,1)+'</div>'+
     '<div style="min-width:0"><div class="lat">'+names(s).main+'</div><div class="nm">'+names(s).sub+'</div>'+pictos(s,6)+
+    (()=>{const y=state.q&&synHit(s,state.q);return y?'<div class="nm cvmatch">'+esc(tr('synonym: ','synonym: ','synoniem: '))+'<b>'+esc(y)+'</b></div>':''})()+
     (()=>{const c=state.q&&!textHit(Object.assign({},s,{cvs:[]}),state.q)&&cvHit(s,state.q);return c?'<div class="nm cvmatch">'+esc(tr('matches ','träff: ','komt overeen: '))+'<b>'+esc(cvQ(c.cv))+'</b></div>':''})()+
     '<div class="meta"><span class="pill t" style="--c:'+FCOL[s.form]+'">'+(typeO?trh(typeO.en,typeO.sv):(w?trh('Woody','Vedartad'):trh('Herbaceous','Örtartad')))+'</span>'+(size?'<span>'+esc(size)+'</span>':'')+(lights?'<span>'+esc(lights)+'</span>':'')+(s.ex?'<span class="pill ex">'+tr('Example','Exempel')+'</span>':'')+(s.cvs.length?'<span class="pill cvp">'+s.cvs.length+' '+esc(s.cvs.length===1?tr('cultivar','sort','cultivar'):tr('cultivars','sorter','cultivars'))+'</span>':'')+'</div>'+
     (ecoO.length?'<div class="pills" style="margin-top:6px">'+ecoO.slice(0,4).map(o=>'<span class="pill">'+esc(trs(o.en,o.sv))+'</span>').join('')+(ecoO.length>4?'<span class="pill">+'+(ecoO.length-4)+'</span>':'')+'</div>':'')+'</div>'+
@@ -120,7 +121,7 @@ function buildForm(){
   const wide=window.matchMedia('(min-width:720px)').matches;
   const id='<div class="idbox"><div class="fields">'+
     '<label class="f wide"><span class="fl">'+trh('Latin name','Latinskt namn')+' *</span><input id="latin" type="text" data-k="latin" list="spNames" autocapitalize="off" spellcheck="false" placeholder="'+tr('e.g.','t.ex.').replace(/ · .*/,'')+' Hippophae rhamnoides" value="'+esc(draft.latin||'')+'"'+(draft._snap?' readonly title="'+esc(tr('Use Rename to change the name','Använd Byt namn för att ändra namnet'))+'"':'')+'><span id="latHint" class="hint"></span><span id="gbifHint" class="hint gbif" hidden></span></label>'+
-    ['en','sv','nl','family'].map(k=>fieldHTML(DEF[k])).join('')+
+    ['en','sv','nl','family','syn'].map(k=>fieldHTML(DEF[k])).join('')+
     '<div class="f wide cvf"><label class="fl" for="cvSel">'+trh('Cultivar','Sort','Cultivar')+'</label><select id="cvSel"></select><input id="cvNew" type="text" maxlength="80" autocomplete="off" spellcheck="false" hidden placeholder="'+esc(tr('Cultivar name, e.g. Ingrid Marie','Sortnamn, t.ex. Ingrid Marie','Cultivarnaam, bijv. Ingrid Marie'))+'"><span id="cvHint" class="hint"></span></div>'+
     '<label class="f"><span class="fl">'+trh('Entry date','Datum')+'</span><input type="date" id="entDate" value="'+esc(draft._date||today())+'"></label>'+
     '<div class="fg"><div class="fl">'+trh('Type · woody','Typ · vedartad')+'</div><div class="chips">'+TYPES_W.map(o=>chipBtn(DEF.type,o)).join('')+'</div></div>'+

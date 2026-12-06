@@ -68,3 +68,21 @@ mpClick3=function(act,a){
   if(act==='mp-exp-open'){MP.sel='';MP.expOpen=true;mpSide();const d=$('#mpExport');if(d){d.open=true;d.scrollIntoView({block:'start'})}return true}
   return mpClick30(act,a);
 };
+
+/* Fix list (5 Dec): deleting a bed, zone, row or block on the plan also deletes the place it made (its light, moisture
+   and soil go with it). When plants are recorded at that place, the app asks first; the plants stay in the garden
+   without a place. A place linked to a shape of another plan is left alone. Undo brings the shape back, not the place. */
+{const mc=mpClick3;mpClick3=function(act,a){
+  if(act==='mp-del'&&mpCanEdit()&&MP.sel){
+    const s=MP.shapes.find(x=>x.id===MP.sel),p=pjById(MP.pid);
+    const pl=s&&s.placeId&&p&&(p.places||[]).find(x=>x.id===s.placeId&&(!x.shape||x.shape.id===s.id));
+    if(pl){
+      const n=pjPlantings(p.id).filter(r=>r.placeId===pl.id&&r.status!=='removed').length;
+      if(n&&!confirm(tr('Delete the place “','Ta bort platsen ”','De plek “')+pl.name+tr('” from your garden? ','” från din trädgård? ','” uit je tuin verwijderen? ')+n+' '+(n===1?tr('plant is recorded there. It stays in your garden, without a place.','planta är noterad där. Den stannar i trädgården, utan plats.','plant staat daar genoteerd. Die blijft in je tuin, zonder plek.'):tr('plants are recorded there. They stay in your garden, without a place.','plantor är noterade där. De stannar i trädgården, utan plats.','planten staan daar genoteerd. Die blijven in je tuin, zonder plek.'))))return true;
+      mpPush();MP.shapes=MP.shapes.filter(x=>x.id!==s.id);MP.sel='';mpChanged();
+      pjSaveDoc(p,{places:(p.places||[]).filter(x=>x.id!==pl.id)},tr('Place deleted: ','Plats borttagen: ','Plek verwijderd: ')+pl.name);
+      return true;
+    }
+  }
+  return mc(act,a);
+};}

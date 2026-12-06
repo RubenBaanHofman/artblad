@@ -88,6 +88,9 @@ const phState={open:'',busy:false};
 function plTitle(p){const x=bySid.get(p.sid);return (x?dispName(x):p.latin||p.sid)+(p.cultivar?' '+cvQ(cvNorm(p.cultivar)):'')+plLabelTxt(p)}
 // 2.10.0 (row 76): an optional short label of a record ("by the shed", "tree 2"), shown next to the species name everywhere.
 const plLabelTxt=p=>p&&p.label?' · “'+String(p.label)+'”':'';
+// Fix list F2 (5 Dec): who took the photo (the answer to "Who took this photo?", 2.15.0), shown under the photo.
+function phCredit(p,id){const r=(p.photoRights||{})[id];if(!r)return '';const by=r.by==='other'?(r.credit||''):((META.get(p.id)||{}).author?who(META.get(p.id).author):'');
+  return by?'<small class="phcredit">'+esc(tr('Photo: ','Foto: ','Foto: ')+by)+'</small>':''}
 function phTimeline(p){
   const it=[],ed=canEdit(p.id),del=(arr,i)=>ed?'<button type="button" class="btn sm danger w-only" data-act="ph-del" data-arr="'+arr+'" data-i="'+i+'" aria-label="'+esc(tr('Remove','Ta bort','Verwijderen'))+'">×</button>':'';
   if(p.date)it.push({d:p.date,o:0,h:'<b>'+esc(p.status==='planned'?tr('Planned','Planerad','Gepland'):tr('Planted','Planterad','Geplant'))+'</b>'+(p.count?' · '+esc(p.count)+' '+esc(tr('plants','plantor','planten')):'')+(p.source?' · '+esc(tr('from ','från ','van '))+esc(p.source):'')});
@@ -95,7 +98,7 @@ function phTimeline(p){
   (p.winters||[]).forEach((w,i)=>it.push({d:w.date||'',o:2,h:winterRows({winters:[w]}),x:del('winters',i)}));
   (p.summers||[]).forEach((r,i)=>it.push({d:r.date||'',o:3,h:'<span class="pill sumr '+esc(r.o)+'">'+esc(summerTxt1(r))+'</span>',x:del('summers',i)}));
   (p.harvests||[]).forEach((h,i)=>it.push({d:h.date||'',o:4,h:'<b>'+esc(tr('Harvest','Skörd','Oogst'))+':</b> '+esc(harvTxt(h))+(h.note?' · '+esc(h.note):''),x:del('harvests',i)}));
-  (p.log||[]).forEach((l,i)=>it.push({d:l.date||'',o:5,h:(l.photo?'<span class="phimg" data-lb="'+esc(l.photo)+'">'+thumbImg(l.photo,1)+'</span>':'')+'<span>'+esc(l.note||'')+(hasPt(l)?' <small class="muted">'+esc(tr('(position saved)','(position sparad)','(positie opgeslagen)'))+'</small>':'')+'</span>',x:del('log',i)}));
+  (p.log||[]).forEach((l,i)=>it.push({d:l.date||'',o:5,h:(l.photo?'<span class="phimg" data-lb="'+esc(l.photo)+'">'+thumbImg(l.photo,1)+'</span>'+phCredit(p,l.photo):'')+'<span>'+esc(l.note||'')+(hasPt(l)?' <small class="muted">'+esc(tr('(position saved)','(position sparad)','(positie opgeslagen)'))+'</small>':'')+'</span>',x:del('log',i)}));
   it.sort((a,b)=>String(b.d).localeCompare(String(a.d))||b.o-a.o);
   return it.length?'<div class="phtl">'+it.map(x=>'<div class="phit"><span class="phd">'+esc(x.d||'')+'</span><span class="phb">'+(x.o===5?x.h:'<span>'+x.h+'</span>')+'</span>'+(x.x||'')+'</div>').join('')+'</div>':'<p class="muted">'+esc(tr('Nothing recorded yet.','Inget registrerat ännu.','Nog niets vastgelegd.'))+'</p>';
 }

@@ -2,7 +2,7 @@
 // Part 1 of 22; all parts share one scope and load in order from index.html (see js/README.md).
 'use strict';
 // The version shown on Home. Also change ?v= on every script tag in index.html (dev/check_version.py checks this).
-const APP_VERSION='2.15.2';
+const APP_VERSION='2.15.3';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -65,6 +65,7 @@ const IDENT=[
   D('sv','text','Swedish name','Svenskt namn'),
   D('nl','text','Dutch name','Nederländskt namn'),
   D('family','text','Family','Familj'),
+  D('syn','text','Other names and synonyms (only for search; separate with commas)','Andra namn och synonymer (bara för sökning; skilj med kommatecken)'),
   D('cultivar','text','Cultivar / variety','Sort'),
   D('type','single','Type','Typ',{o:TYPES_ALL}),
   D('status','single','Status','Status',{o:STATUS,hide:1}) // retired in 2.7.0 (row 7): not shown or asked any more; old values stay stored
@@ -182,7 +183,7 @@ const slug=s=>canon(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').rep
    An entry with fields.cultivar belongs to that cultivar. Names, family, type and origin always describe the whole species;
    every other field in a cultivar entry applies only to that cultivar. A cultivar shows its own values and inherits the rest
    from the species. Names follow the cultivated-plant code: written in single quotes, never translated. */
-const SPECIES_ONLY=['en','sv','nl','family','type','region','succession','habitat','nativeH','nativeW','range'];
+const SPECIES_ONLY=['en','sv','nl','family','syn','type','region','succession','habitat','nativeH','nativeW','range'];
 const cvNorm=s=>{let v=String(s||'').replace(/[‘’'"“”]/g,'').replace(/^\s*cv\.?\s+/i,'').replace(/\s+/g,' ').trim();if(v&&v===v.toLowerCase())v=v.replace(/(^|[\s-])(\S)/g,(a,b,c)=>b+c.toUpperCase());return v.slice(0,80)};
 const cvKey=s=>cvNorm(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const cvQ=n=>'‘'+n+'’';
