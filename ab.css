@@ -546,3 +546,8 @@ html[data-ui="new"][data-theme="dark"] .ab-side-record{background:var(--forest)!
 .ab-bsyn{display:block;font-size:12.5px;color:var(--sky)}
 .spclist .spcsyn{color:var(--sky)}
 .ab-brsheet .ab-sheethead{background:var(--paper)}
+/* 2.16.0: species form Save bar (moved out of the hidden dock) */
+html[data-ui="new"] #v-add>.ab-formbar{display:flex!important;position:sticky;bottom:calc(var(--tabbar-height) + env(safe-area-inset-bottom,0px) + 8px);z-index:30;margin:var(--space-4) 0 0}
+html[data-ui="new"] .ab-formbar .notch{width:100%;box-sizing:border-box;border:1px solid var(--line)!important;border-radius:var(--radius-l)!important;background:var(--surface)!important;box-shadow:var(--shadow-sheet)!important;padding:10px 12px!important;gap:8px!important}
+html[data-ui="new"] .ab-formbar .btn{min-height:var(--ab-touch,48px)}
+@media (min-width:900px){html[data-ui="new"] #v-add>.ab-formbar{bottom:var(--space-4)}}
