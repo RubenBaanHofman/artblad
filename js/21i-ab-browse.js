@@ -17,7 +17,7 @@ const BR_MAIN=['light','layer','uses','type'];
 function brFDefault(){return {sets:Object.fromEntries(BR_SETS.map(a=>[a[0],[]])),caut:[],inv:'',edib:0,verdict:0,fav:false,list:'',cv:false,strict:false,ann:false,obs:false}}
 const AB_BR={mode:store.get('ab.browse.mode')||'all',q:'',sort:store.get('ab.browse.sort')||'az',view:store.get('ab.browse.view')||'',
   f:Object.assign(brFDefault(),brJ('ab.browse.f',{})),sel:new Set(),n:60,poor:false,unk:false,sheet:false,more:false,open:{},menu:false,
-  site:{src:'',place:'',vals:{},tags:{},geo:'',busy:false,note:''},limit:store.get('ab.browse.limit')!=='0',target:''};
+  site:{src:'',place:'',garden:'',vals:{},tags:{},geo:'',busy:false,note:''},limit:store.get('ab.browse.limit')!=='0',target:''};
 AB_BR.f.sets=Object.assign(brFDefault().sets,AB_BR.f.sets||{});
 const brSave=()=>{store.set('ab.browse.f',JSON.stringify(AB_BR.f));store.set('ab.browse.mode',AB_BR.mode);store.set('ab.browse.sort',AB_BR.sort);if(AB_BR.view)store.set('ab.browse.view',AB_BR.view);store.set('ab.browse.limit',AB_BR.limit?'1':'0')};
 function abBrowseMode(m,silent){if(['all','site','filter'].indexOf(m)<0)m='all';AB_BR.mode=m;AB_BR.n=60;brSave();if(!silent&&AB_VIEW==='browse')abBrowse()}
@@ -49,17 +49,22 @@ const brRank=(s,q)=>{const n=spcNorm(q);if(!n)return 0;const nm=spcNames(s.sid,s
 /* ---------- Fit a site: the site values and where they come from ---------- */
 const BR_SRC={garden:['garden','trädgård','tuin'],place:['place','plats','plek'],map:['map','karta','kaart']};
 function brSiteFrom(src,place){
-  const S=AB_BR.site,g=abPrimary();S.src=src;S.vals={};S.tags={};
+  const S=AB_BR.site,g=brGarden();S.src=src;S.vals={};S.tags={};
   const put=(k,v)=>{if(v!=null&&v!==''&&!(typeof v==='number'&&!isFinite(v))){S.vals[k]=v;S.tags[k]=src}};
-  if(src==='garden'&&g){const sp=abSpot(g);put('low',sp.low);put('gdd',sp.gdd);put('zone',g.szone||(g.site&&g.site.szone)||'');put('soil',sp.soil);}
+  // 2.16.0: any of my gardens (not only the primary), with the garden's own values (light, moisture, soil, pH, winter low)
+  if(src==='garden'&&g){const sp=abSpot(g);put('sun',sp.sun?abSunK(sp.sun):'');put('moist5',sp.moist5||'');put('soil',sp.soil);put('ph',sp.ph);put('low',sp.low);put('gdd',sp.gdd);put('zone',g.szone||(g.site&&g.site.szone)||'');}
   if(src==='place'){const hit=brPlaces().find(x=>x.pl.id===place);S.place=place||'';if(hit){const sp=abSpot(hit.g,hit.pl);put('sun',abSunK(sp.sun));put('moist5',sp.moist5);put('soil',sp.soil);put('ph',sp.ph);put('low',sp.low);put('gdd',sp.gdd);put('zone',hit.g.szone||'')}}
   if(src==='map'&&!S.geo){const g2=abPrimary();if(g2&&hasPt(g2))S.geo=g2.lat+', '+g2.lng}
   AB_BR.n=60;
 }
 // Every place (bed, zone, row, block) of every garden I am in.
 function brPlaces(){const out=[];abGardens().forEach(g=>(g.places||[]).forEach(pl=>out.push({g,pl})));return out}
-function brSpot(){const v=AB_BR.site.vals;return {sun:v.sun||'',moist5:v.moist5?Number(v.moist5):0,soil:v.soil||'',ph:v.ph||'',low:v.low!=null&&v.low!==''?Number(v.low):null,gdd:v.gdd!=null&&v.gdd!==''?Number(v.gdd):null}}
-function brSiteName(){const S=AB_BR.site,g=abPrimary();if(S.src==='garden'&&g)return pjName(g.id);if(S.src==='place'){const h=brPlaces().find(x=>x.pl.id===S.place);if(h)return h.pl.name}return ''}
+function brSpot(){const v=AB_BR.site.vals;return {sun:v.sun||'',moist5:v.moist5?Number(v.moist5):0,soil:v.soil||'',ph:v.ph||'',low:v.low!=null&&v.low!==''?Number(v.low):null,gdd:v.gdd!=null&&v.gdd!==''?Number(v.gdd):null,kind:brKind()}}
+// The kind of the chosen place (a greenhouse gives the long hot summer a sheet may ask for).
+function brKind(){const S=AB_BR.site;if(S.src!=='place')return '';const h=brPlaces().find(x=>x.pl.id===S.place);return h?abKind(h.pl.kind):''}
+// The garden used as "Site values from": the one chosen in Browse, else the primary garden.
+function brGarden(){const S=AB_BR.site;return (S.garden&&pjById(S.garden))||abPrimary()}
+function brSiteName(){const S=AB_BR.site,g=brGarden();if(S.src==='garden'&&g)return pjName(g.id);if(S.src==='place'){const h=brPlaces().find(x=>x.pl.id===S.place);if(h)return h.pl.name}return ''}
 // Fit of one species for the site; the options adjust it (annuals: no winter; limit tests off: winter edge/no hidden).
 function brFit(s,spot){
   const fit=abFit(s,spot);if(AB_BR.f.ann&&isAnnualish(s.m)&&fit.f.cold!=='unknown'){fit.f.cold='unknown';fit.why.cold=tr('ignored for annuals','bortsett från för ettåriga','genegeerd voor eenjarigen');
@@ -172,12 +177,13 @@ function brFilterPanel(){
   return h+'</div>';
 }
 function brSitePanel(){
-  const S=AB_BR.site,g=abPrimary(),v=S.vals,tag=k=>S.tags[k]?'<span class="ab-stag">· '+esc(tr(BR_SRC[S.tags[k]][0],BR_SRC[S.tags[k]][1],BR_SRC[S.tags[k]][2]))+'</span>':'';
+  const S=AB_BR.site,g=brGarden(),v=S.vals,tag=k=>S.tags[k]?'<span class="ab-stag">· '+esc(tr(BR_SRC[S.tags[k]][0],BR_SRC[S.tags[k]][1],BR_SRC[S.tags[k]][2]))+'</span>':'';
   const src=[g?['garden',pjName(g.id)]:null,brPlaces().length?['place',tr('A place','En plats','Een plek')]:null,['map',tr('Map point','Kartpunkt','Kaartpunt')],['hand',tr('By hand','För hand','Met de hand')]].filter(Boolean);
-  const srcLine=S.src==='garden'&&g?tr('From ','Från ','Uit ')+pjName(g.id)+' ('+tr('primary garden','huvudträdgård','hoofdtuin')+'). '+tr('Change any value to override it.','Ändra ett värde för att ersätta det.','Wijzig een waarde om hem te vervangen.')
+  const prim=abPrimary(),srcLine=S.src==='garden'&&g?tr('From ','Från ','Uit ')+pjName(g.id)+(prim&&prim.id===g.id?' ('+tr('primary garden','huvudträdgård','hoofdtuin')+')':'')+'. '+tr('Change any value to override it.','Ändra ett värde för att ersätta det.','Wijzig een waarde om hem te vervangen.')
     :S.src==='place'?tr('From the place you choose. Change any value to override it.','Från platsen du väljer. Ändra ett värde för att ersätta det.','Uit de plek die je kiest. Wijzig een waarde om hem te vervangen.')
     :S.src==='map'?tr('Values from open maps for a point. Light is not filled in.','Värden från öppna kartor för en punkt. Ljus fylls inte i.','Waarden uit open kaarten voor een punt. Licht wordt niet ingevuld.'):tr('Fill in what you know about the spot.','Fyll i det du vet om platsen.','Vul in wat je over de plek weet.');
   let h='<div class="ab-fpanel"><p class="ab-label">'+esc(tr('Site values from','Platsvärden från','Plekgegevens uit'))+'</p><div class="ab-wrap">'+src.map(o=>brChip(o[1],S.src===o[0],' data-brsrc="'+o[0]+'"')).join('')+'</div><p class="ab-note">'+esc(srcLine)+'</p>';
+  if(S.src==='garden'&&abGardens().length>1)h+='<label class="ab-field">'+esc(tr('Garden','Trädgård','Tuin'))+'<select data-brgarden>'+abGardens().map(x=>'<option value="'+esc(x.id)+'"'+(g&&g.id===x.id?' selected':'')+'>'+esc(pjName(x.id))+'</option>').join('')+'</select></label>';
   if(S.src==='place')h+='<label class="ab-field">'+esc(tr('Place','Plats','Plek'))+'<select data-brplace><option value="">–</option>'+brPlaces().map(x=>'<option value="'+esc(x.pl.id)+'"'+(S.place===x.pl.id?' selected':'')+'>'+esc(x.pl.name+' · '+pjName(x.g.id))+'</option>').join('')+'</select></label>';
   if(S.src==='map')h+='<div class="ab-brmap" id="abBrMap" role="application" aria-label="'+esc(tr('Tap the map to choose a point','Tryck på kartan för att välja en punkt','Tik op de kaart om een punt te kiezen'))+'"></div><label class="ab-field">'+esc(tr('Map position (lat, long)','Kartposition (lat, long)','Kaartpositie (lat, long)'))+'<input data-brgeo inputmode="decimal" value="'+esc(S.geo||'')+'"></label>'+
     '<div class="acts">'+abBtn(tr('Here','Här','Hier'),{act:'br-here'})+abBtn(tr('Fill in from the map','Fyll i från kartan','Invullen vanuit de kaart'),{act:'br-mapfill',v:'primary',disabled:S.busy})+'</div>'+(S.note?'<p class="ab-note">'+esc(S.note)+'</p>':'');
@@ -356,6 +362,7 @@ document.addEventListener('change',e=>{
   if(t.dataset.brsel2){const k=t.dataset.brsel2;AB_BR.f[k]=k==='edib'||k==='verdict'?Number(t.value):t.value;brSave();abBrowse();return}
   if(t.hasAttribute('data-brsortsel')){if(t.value){AB_BR.sort=t.value;brSave();abBrowse()}return}
   if(t.hasAttribute('data-brplace')){brSiteFrom('place',t.value);abBrowse();return}
+  if(t.hasAttribute('data-brgarden')){AB_BR.site.garden=t.value;brSiteFrom('garden');abBrowse();return}
   if(t.dataset.brnum){const k=t.dataset.brnum,v=t.value.trim();if(v==='')delete AB_BR.site.vals[k];else AB_BR.site.vals[k]=k==='low'?Number(v.replace(',','.')):v;delete AB_BR.site.tags[k];abBrowse();return}
   if(t.hasAttribute('data-brgeo')){AB_BR.site.geo=t.value.trim();return}
 });

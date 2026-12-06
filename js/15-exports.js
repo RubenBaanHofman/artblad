@@ -110,7 +110,7 @@ const GAPS_PCT=GAPS.filter(g=>!g.np);
    (that applies to the plant's form) counts equally. Free-text notes and cautions do not count; the three hardiness
    fields count as one. So one filled field in a large section adds little. */
 const CMP_SECS=[{id:'ident',en:'Names & photo',sv:'Namn & foto',f:['en','sv','nl','family','type','photo']}].concat(SEC.map(x=>({id:x.id,en:x.en,sv:x.sv,
-  f:[...new Set(x.f.filter(d=>!d.cat&&!d.hide&&d.k!=='caut'&&d.k!=='asAnnual').map(d=>d.k==='usda'||d.k==='szone'||d.k==='rhs'?'hardy':d.k))]})));
+  f:[...new Set(x.f.filter(d=>!d.cat&&!d.hide&&d.k!=='caut'&&d.k!=='asAnnual'&&d.k!=='hotsum').map(d=>d.k==='usda'||d.k==='szone'||d.k==='rhs'?'hardy':d.k))]})));
 function secFill(m,form,hasPhoto){
   return CMP_SECS.map(c=>{const ks=c.f.filter(k=>{const d=DEF[k];return !d||!d.only||d.only===form});
     const ok=ks.filter(k=>k==='photo'?hasPhoto:k==='hardy'?['szone','usda','rhs'].some(z=>has(m,z)):has(m,k)).length;

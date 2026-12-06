@@ -108,3 +108,9 @@ abMore=function(){
     (SESSION&&SESSION.user?abBtn(tr('Sign out','Logga ut','Afmelden'),{act:'signout',v:'danger',block:true}):''));
   box.innerHTML=h;
 };
+
+/* 2.16.0 fix (Ruben 6 Dec): the species form's Save / Clear row lived in the old bottom dock, which the new layout
+   hides, so the form had no visible Save. In the new layout the row moves into the form screen as a bar that stays
+   above the TabBar. Same buttons (same ids and handlers). */
+(function(){const f=document.getElementById('dockForm'),v=document.getElementById('v-add');
+  if(f&&v&&document.documentElement.dataset.ui==='new'){f.classList.add('ab-formbar');v.appendChild(f)}})();

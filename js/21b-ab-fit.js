@@ -12,7 +12,7 @@ const AB_M5={dry:2,normal:3,wet:4};
 const abMoist5=m=>{if(!m)return null;const v=Number(m.moist5);if(v>=1&&v<=5)return v;return AB_M5[m.moist]||null};
 const AB_M5LAB=[['1','Dry','Torr','Droog'],['2','Rather dry','Ganska torr','Vrij droog'],['3','Moist','Fuktig','Vochtig'],['4','Rather wet','Ganska blöt','Vrij nat'],['5','Wet','Blöt','Nat']];
 const AB_KINDS=[['bed','Bed','Bädd','Bed'],['zone','Zone','Zon','Zone'],['row','Row or planting line','Rad eller planteringsrad','Rij of plantrij'],['block','Block','Block','Blok'],['other','Other','Annat','Anders']];
-const abKind=k=>k==='area'?'zone':k==='guild'?'other':['bed','zone','row','block','other'].indexOf(k)>=0?k:(k?'other':'bed');
+const abKind=k=>k==='area'?'zone':k==='guild'?'other':['bed','zone','row','block','greenhouse','other'].indexOf(k)>=0?k:(k?'other':'bed');
 const AB_PH=[['acid','Acid','Sur','Zuur'],['neutral','Neutral','Neutral','Neutraal'],['alkaline','Alkaline','Basisk','Basisch']];
 const abT3=a=>tr(a[1],a[2],a[3]);
 
@@ -58,11 +58,19 @@ function abRef(x,cv){
 }
 
 /* ---------- the spot: a garden, one place, or a described spot ---------- */
+/* 2.16.0 (Ruben 6 Dec): the garden has its own values typed by hand (p.man: sun, moist5, soil, ph, low) next to the
+   values looked up online (p.site); a place may have its own lowest winter temperature (pl.tmin, e.g. a sheltered
+   corner or a greenhouse). Order for the winter low: the place's own > the garden's own > own measured lows > online.
+   Light, moisture, soil and pH: the place's value > the garden's own > online soil class. */
+const abNum=x=>x!=null&&x!==''&&isFinite(Number(x))?Number(x):null;
 function abSpot(p,place){
-  if(!p)return {};const v=p.site||{},mx=typeof ownMix==='function'?ownMix(p):null,pl=place||null,m=(pl&&pl.micro)||{};
-  const soil=pl&&pl.soil?(Array.isArray(pl.soil)?pl.soil[0]:pl.soil):(v.soilCls||'');
-  return {low:mx?Number(mx.t):v.winterLow!=null?Number(v.winterLow):null,lowSrc:mx?'own':v.winterSrc?v.winterSrc.kind:'',gdd:v.gdd!=null?Number(v.gdd):null,
-    sun:m.sun||'',moist5:abMoist5(m),soil:soil||'',ph:pl&&pl.ph||'',szone:p.szone||'',pid:p.id,place:pl?pl.id:''};
+  if(!p)return {};const v=p.site||{},man=p.man||{},mx=typeof ownMix==='function'?ownMix(p):null,pl=place||null,m=(pl&&pl.micro)||{};
+  const soil=pl&&pl.soil?(Array.isArray(pl.soil)?pl.soil[0]:pl.soil):(man.soil||(Array.isArray(v.soilCls)?v.soilCls[0]:v.soilCls)||'');
+  const pt=pl?abNum(pl.tmin):null,gt=abNum(man.low);
+  const low=pt!=null?pt:gt!=null?gt:mx?Number(mx.t):v.winterLow!=null?Number(v.winterLow):null;
+  const lowSrc=pt!=null?'place':gt!=null?'manual':mx?'own':v.winterSrc?v.winterSrc.kind:'';
+  return {low,lowSrc,gdd:v.gdd!=null?Number(v.gdd):null,
+    sun:m.sun||man.sun||'',moist5:abMoist5(m)||abNum(man.moist5)||0,soil:soil||'',ph:(pl&&pl.ph)||man.ph||'',szone:p.szone||'',pid:p.id,place:pl?pl.id:'',kind:pl?abKind(pl.kind):''};
 }
 
 /* ---------- summer neighbours (v13): gardens with a similar heat sum, fetched once per heat sum ---------- */
@@ -89,6 +97,11 @@ function abFit(x,spot,cv){
   if(r&&r.gardens>=3){if(r.ripe_gardens>0){f.heat='ok';why.heat=tr('ripens at ','mognar på ','rijpt op ')+abGrowers(r.ripe_gardens)+' '+tr('with similar summers','med liknande somrar','met vergelijkbare zomers')}
     else{f.heat='edge';why.heat=abGrowers(r.gardens)+' '+tr('with similar summers report no ripening','med liknande somrar rapporterar ingen mognad','met vergelijkbare zomers melden geen rijping')}}
   else{f.heat='unknown';why.heat=spot.gdd?tr('not enough summer records at similar sites','för få sommarnoteringar på liknande platser','te weinig zomernotities op vergelijkbare plekken'):tr('the heat sum of the site is unknown','platsens värmesumma är okänd','de warmtesom van de plek is onbekend')}
+  // 2.16.0: a sheet that says "needs a long hot summer" warns unless growers with similar summers report ripening
+  // or the spot is a greenhouse. Never "poor": the summer factor only warns.
+  const hs=m.hotsum||[];
+  if(hs.length&&f.heat!=='ok'){if(spot.kind==='greenhouse'){if(f.heat==='unknown'){f.heat='ok';why.heat=tr('needs a long hot summer; a greenhouse gives it','behöver en lång varm sommar; ett växthus ger det','heeft een lange warme zomer nodig; een kas geeft die')}}
+    else{f.heat='edge';why.heat=(hs.indexOf('ripen')>=0?tr('needs a long hot summer to ripen fruit or seed','behöver en lång varm sommar för att mogna frukt eller frö','heeft een lange warme zomer nodig om vrucht of zaad te laten rijpen'):tr('needs a long hot summer to mature','behöver en lång varm sommar för att mogna','heeft een lange warme zomer nodig om volgroeid te raken'))+(f.heat==='edge'&&r&&r.gardens>=3?'; '+why.heat:'')}}
   // Light
   const L=(m.light||[]).map(k=>AB_LIGHT.indexOf(k)).filter(i=>i>=0),s=AB_LIGHT.indexOf(abSunK(spot.sun));
   if(L.length&&s>=0){const d=Math.min.apply(null,L.map(i=>Math.abs(i-s))),shadier=s>Math.max.apply(null,L),tol=shadier&&T.indexOf('shade')>=0;

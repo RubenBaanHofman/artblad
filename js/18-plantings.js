@@ -49,7 +49,7 @@ async function cmtSave(id){
    A project is a growing site with members. Its planting records, places, lists and comments are seen only by its
    members; the creator (owner) decides who joins, admins included. Records without a project are shared as before. */
 // 2.15.0: places are features (bed, zone, row or planting line, block, other); old kinds are read as zone (area) or other (guild).
-const PLACE_KIND=O('bed:Bed:Bädd|zone:Zone:Zon|row:Row or planting line:Rad eller planteringsrad|block:Block:Block|other:Other:Annat');
+const PLACE_KIND=O('bed:Bed:Bädd|zone:Zone:Zon|row:Row or planting line:Rad eller planteringsrad|block:Block:Block|greenhouse:Greenhouse:Växthus|other:Other:Annat');
 const PLACE_KIND_OLD=O('guild:Guild:Gille|area:Area:Område');
 const pjById=id=>(state.projects||[]).find(p=>p.id===id);
 let PJ=store.get('ab.proj')||''; // the active project ('' = none chosen)

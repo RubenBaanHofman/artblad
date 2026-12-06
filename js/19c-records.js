@@ -218,7 +218,7 @@ function pjSiteValsHTML(p,ed){
     :'<p class="muted" style="margin:0">'+esc(has?tr('Not looked up yet.','Inte hämtat ännu.','Nog niet opgezocht.'):tr('Save a site point first (Edit name and site).','Spara en platspunkt först (Redigera namn och plats).','Sla eerst een locatie op (Naam en locatie bewerken).'))+'</p>';
   h+='<p class="muted" style="font-size:13px;margin:6px 0 0">'+esc(tr('The site point itself stays private to the project. These derived values are what may be compared with other growers later, never the point.','Själva platspunkten stannar inom projektet. De här härledda värdena är vad som senare kan jämföras med andra odlare, aldrig punkten.','De locatie zelf blijft binnen het project. Deze afgeleide waarden kunnen later met andere kwekers worden vergeleken, nooit de locatie zelf.'))+'</p>';
   if(siteBusy.pid===p.id)h+='<p class="admwarn" style="margin:6px 0 0">'+esc(siteBusy.msg)+'</p>';
-  h+=ownLowsHTML(p,ed);
+  h+=ownLowsHTML(p,ed)+pjManHTML(p,ed);
   if(ed&&has)h+='<div class="acts" style="margin-top:8px"><button type="button" class="btn sm" data-act="pj-site-look"'+(siteBusy.pid?' disabled':'')+'>'+esc(v?tr('Look up again','Hämta igen','Opnieuw opzoeken'):tr('Look up site values (1–2 min)','Hämta platsvärden (1–2 min)','Locatiewaarden opzoeken (1–2 min)'))+'</button></div>';
   return h;
 }
@@ -230,6 +230,41 @@ async function pjSiteLook(){
   catch(e){siteBusy.pid='';toast(omErrMsg(e),'err');updateProjects()}
 }
 
+/* ---------- 2.16.0 (Ruben 6 Dec): the garden's own values, typed by hand next to the online ones ----------
+   p.man = {sun, moist5, soil, ph, low}. Used by the fit (abSpot) for the whole garden and as the fallback for places
+   that have no value of their own; low overrides the online and measured winter low. "Copy from a place" fills the
+   form from one of the garden's places. */
+const pjManState={edit:''};
+function pjManTxt(m){const o=[];if(m.sun){const x=MICRO.find(d=>d.k==='sun');const y=x&&x.o.find(z=>z.k===m.sun);if(y)o.push(t3(y))}
+  if(m.moist5){const y=AB_M5LAB.find(z=>String(z[0])===String(m.moist5));if(y)o.push(tr('moisture ','fukt ','vocht ')+y[0]+' · '+abT3(y))}
+  if(m.soil){const y=SOIL.find(z=>z.k===m.soil);if(y)o.push(trs(y.en,y.sv))}if(m.ph){const y=AB_PH.find(z=>z[0]===m.ph);if(y)o.push('pH '+abT3(y))}
+  if(m.low!=null&&m.low!=='')o.push(tr('lowest winter ','lägsta vinter ','laagste winter ')+fmtC(Number(m.low)));return o.join(' · ')}
+function pjManHTML(p,ed){
+  const m=p.man||{},t=pjManTxt(m),open=ed&&pjManState.edit===p.id;
+  let h='<div class="pjman" style="margin-top:10px"><p style="margin:0"><b>'+esc(tr('Your own values for the whole garden','Egna värden för hela trädgården','Eigen waarden voor de hele tuin'))+'</b></p>'+
+    '<p class="muted" style="font-size:13px;margin:2px 0 0">'+esc(t||tr('None yet. Add light, moisture, soil, pH or the lowest winter temperature if you know them; they count before the values looked up online.','Inga ännu. Lägg till ljus, fukt, jord, pH eller lägsta vintertemperatur om du vet dem; de gäller före värdena som hämtats på nätet.','Nog geen. Voeg licht, vocht, grond, pH of de laagste wintertemperatuur toe als je ze weet; ze gaan voor de online opgezochte waarden.'))+'</p>';
+  if(ed&&!open)h+='<div class="acts" style="margin-top:6px"><button type="button" class="btn sm" data-act="pj-man" data-id="'+esc(p.id)+'">'+esc(t?tr('Change own values','Ändra egna värden','Eigen waarden wijzigen'):tr('Add own values','Lägg till egna värden','Eigen waarden toevoegen'))+'</button></div>';
+  if(open){const pls=(p.places||[]);
+    h+='<form class="obsform" onsubmit="return false" style="margin:6px 0 10px">'+
+      (pls.length?'<label class="f wide"><span class="fl">'+esc(tr('Copy from a place','Kopiera från en plats','Kopiëren uit een plek'))+'</span><select id="pmFrom"><option value="">–</option>'+pls.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('')+'</select></label>':'')+
+      microHTML('pmM',{sun:m.sun||''},['sun'])+
+      '<label class="f"><span class="fl">'+esc(tr('Moisture (5 steps)','Fukt (5 steg)','Vocht (5 stappen)'))+'</span><select id="pmM5"><option value="">–</option>'+AB_M5LAB.map(o=>'<option value="'+o[0]+'"'+(String(m.moist5||'')===String(o[0])?' selected':'')+'>'+o[0]+' · '+esc(abT3(o))+'</option>').join('')+'</select></label>'+
+      '<label class="f"><span class="fl">'+esc(tr('Soil','Jord','Grond'))+'</span><select id="pmSoil"><option value="">–</option>'+SOIL.map(o=>'<option value="'+o.k+'"'+(m.soil===o.k?' selected':'')+'>'+esc(trs(o.en,o.sv))+'</option>').join('')+'</select></label>'+
+      '<label class="f"><span class="fl">pH</span><select id="pmPh"><option value="">–</option>'+AB_PH.map(o=>'<option value="'+o[0]+'"'+(m.ph===o[0]?' selected':'')+'>'+esc(abT3(o))+'</option>').join('')+'</select></label>'+
+      '<label class="f"><span class="fl">'+esc(tr('Lowest winter temperature (°C)','Lägsta vintertemperatur (°C)','Laagste wintertemperatuur (°C)'))+'</span><input id="pmLow" type="number" step="0.5" min="-60" max="30" inputmode="decimal" value="'+esc(m.low!=null?String(m.low):'')+'"></label>'+
+      '<div class="acts" style="grid-column:1/-1"><button type="button" class="btn sm primary" data-act="pj-man-save" data-id="'+esc(p.id)+'">'+esc(tr('Save','Spara','Opslaan'))+'</button><button type="button" class="btn sm" data-act="pj-man" data-id="">'+esc(tr('Cancel','Avbryt','Annuleren'))+'</button></div></form>'}
+  return h+'</div>';
+}
+async function pjManSave(id){
+  const p=pjById(id)||pjActive();if(!p)return;const v=k=>(($('#'+k)||{}).value||'').trim();
+  const low=v('pmLow').replace(',','.'),man={};const sun=v('pmMsun');if(sun)man.sun=sun;if(v('pmM5'))man.moist5=Number(v('pmM5'));if(v('pmSoil'))man.soil=v('pmSoil');if(v('pmPh'))man.ph=v('pmPh');
+  if(low!==''&&isFinite(Number(low)))man.low=Number(low);pjManState.edit='';
+  await pjSaveDoc(p,{man},tr('Own values saved','Egna värden sparade','Eigen waarden opgeslagen'));
+}
+document.addEventListener('change',e=>{const t=e.target;if(!t||t.id!=='pmFrom'||!t.value)return;const p=pjActive(),x=p&&(p.places||[]).find(y=>y.id===t.value);if(!x)return;
+  const m=x.micro||{},set=(id,val)=>{const el=$('#'+id);if(el&&val!=null&&val!=='')el.value=String(val)};
+  set('pmMsun',m.sun);set('pmM5',abMoist5(m)||'');set('pmSoil',(x.soil||[])[0]);set('pmPh',x.ph);set('pmLow',x.tmin)});
+
 /* ---------- places feed Pick a plant (row 24) ---------- */
 const pjPlState={edit:''};
 function pjPlaceCondHTML(p,x){
@@ -238,13 +273,15 @@ function pjPlaceCondHTML(p,x){
     '<label class="f"><span class="fl">pH</span><select id="pqPh"><option value="">–</option>'+AB_PH.map(o=>'<option value="'+o[0]+'"'+(x.ph===o[0]?' selected':'')+'>'+esc(abT3(o))+'</option>').join('')+'</select></label>'+
     '<label class="f"><span class="fl">'+esc(tr('Kind','Slag','Soort'))+'</span><select id="pqKind">'+PLACE_KIND.map(o=>'<option value="'+o.k+'"'+(abKind(x.kind)===o.k?' selected':'')+'>'+esc(trs(o.en,o.sv))+'</option>').join('')+'</select></label>'+
     '<label class="f"><span class="fl">'+esc(tr('Soil','Jord','Grond'))+'</span><select id="pqSoil"><option value="">'+esc(tr('– as the site –','– som platsen –','– als de locatie –'))+'</option>'+SOIL.map(o=>'<option value="'+o.k+'"'+((x.soil||[])[0]===o.k?' selected':'')+'>'+esc(trs(o.en,o.sv))+'</option>').join('')+'</select></label>'+
+    '<label class="f"><span class="fl">'+esc(tr('Lowest winter temperature here (°C)','Lägsta vintertemperatur här (°C)','Laagste wintertemperatuur hier (°C)'))+'</span><input id="pqTmin" type="number" step="0.5" min="-60" max="30" inputmode="decimal" value="'+esc(x.tmin!=null?String(x.tmin):'')+'" placeholder="'+esc(tr('as the garden','som trädgården','als de tuin'))+'"></label>'+
+    '<p class="muted" style="grid-column:1/-1;margin:0;font-size:13px">'+esc(tr('Only if this spot stays warmer (or colder) than the garden in winter, for example a sheltered wall or a greenhouse. Used when the app checks which plants fit here.','Bara om platsen håller sig varmare (eller kallare) än trädgården på vintern, till exempel en skyddad vägg eller ett växthus. Används när appen kollar vilka växter som passar här.','Alleen als deze plek in de winter warmer (of kouder) blijft dan de tuin, bijvoorbeeld een beschutte muur of een kas. Gebruikt als de app nagaat welke planten hier passen.'))+'</p>'+
     '<div class="acts" style="grid-column:1/-1"><button type="button" class="btn sm primary" data-act="pj-place-cond-save" data-id="'+esc(x.id)+'">'+esc(tr('Save','Spara','Opslaan'))+'</button><button type="button" class="btn sm" data-act="pj-place-cond" data-id="">'+esc(tr('Cancel','Avbryt','Annuleren'))+'</button></div></form>';
 }
 async function pjPlaceCondSave(id){
-  const p=pjActive();if(!p)return;const m=microRead('pqM'),so=($('#pqSoil')||{}).value||'',m5=Number(($('#pqM5')||{}).value)||0,ph=($('#pqPh')||{}).value||'',kd=($('#pqKind')||{}).value||'';pjPlState.edit='';
+  const p=pjActive();if(!p)return;const m=microRead('pqM'),so=($('#pqSoil')||{}).value||'',m5=Number(($('#pqM5')||{}).value)||0,ph=($('#pqPh')||{}).value||'',kd=($('#pqKind')||{}).value||'',tm=String(($('#pqTmin')||{}).value||'').replace(',','.').trim();pjPlState.edit='';
   // 2.15.0: 5-step moisture; the 3-step value is kept in step for the old layout
   if(m5){m.moist5=m5;m.moist=m5<=2?'dry':m5>=4?'wet':'normal'}else if(m.moist)m.moist5=AB_M5[m.moist];
-  await pjSaveDoc(p,{places:(p.places||[]).map(y=>{if(y.id!==id)return y;const z=Object.assign({},y,{micro:m});if(so)z.soil=[so];else delete z.soil;if(ph)z.ph=ph;else delete z.ph;if(kd&&kd!==abKind(y.kind)){z.kind=kd;delete z.kindOld}return z})},tr('Place saved','Platsen sparad','Plek opgeslagen'));
+  await pjSaveDoc(p,{places:(p.places||[]).map(y=>{if(y.id!==id)return y;const z=Object.assign({},y,{micro:m});if(so)z.soil=[so];else delete z.soil;if(ph)z.ph=ph;else delete z.ph;if(tm!==''&&isFinite(Number(tm)))z.tmin=Number(tm);else delete z.tmin;if(kd&&kd!==abKind(y.kind)){z.kind=kd;delete z.kindOld}return z})},tr('Place saved','Platsen sparad','Plek opgeslagen'));
 }
 // Fill Pick a plant from a project (and one of its places): zone, winter low, light, moisture, soil, heat sum.
 function pickFromSite(p,x){
@@ -339,6 +376,8 @@ function recClick(act,a){
   if(act==='sc-save'){scSave();return true}
   if(act==='sc-go'){scGo(a.dataset.k);return true}
   if(act==='pj-site-look'){pjSiteLook();return true}
+  if(act==='pj-man'){pjManState.edit=a.dataset.id||'';updateProjects();return true}
+  if(act==='pj-man-save'){pjManSave(a.dataset.id);return true}
   if(act==='pj-own-save'){ownLowSave();return true}
   if(act==='pj-own-del'){ownLowDel(Number(a.dataset.i));return true}
   if(act==='wask'){wAskAnswer(a.dataset.id,a.dataset.w,a.dataset.o);return true}

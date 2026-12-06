@@ -2,7 +2,7 @@
 // Part 1 of 22; all parts share one scope and load in order from index.html (see js/README.md).
 'use strict';
 // The version shown on Home. Also change ?v= on every script tag in index.html (dev/check_version.py checks this).
-const APP_VERSION='2.15.3';
+const APP_VERSION='2.16.0';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -100,7 +100,8 @@ const SEC=[
   D('tol','multi','Tolerates','Tål',{o:TOL}),
   D('usda','text','USDA zone','USDA-zon',{zone:'usda'}),
   D('szone','text','Swedish zone','Växtzon',{zone:'se'}),
-  D('rhs','text','British hardiness (RHS)','Brittisk härdighet (RHS)',{zone:'rhs'})]},
+  D('rhs','text','British hardiness (RHS)','Brittisk härdighet (RHS)',{zone:'rhs'}),
+  D('hotsum','multi','Needs a long hot summer','Behöver en lång varm sommar',{o:O('ripen:To ripen fruit or seed:För att mogna frukt eller frö|mature:To mature and grow well:För att mogna och växa bra')})]},
  {id:'cal',en:'Calendar & care',sv:'Kalender & skötsel',f:[
   D('cal1','cal','','',{lab:CAL_LAB.cal1}),D('cal2','cal','','',{lab:CAL_LAB.cal2}),
   D('cal3','cal','','',{lab:CAL_LAB.cal3}),D('cal4','cal','','',{lab:CAL_LAB.cal4}),
