@@ -545,3 +545,4 @@ html[data-ui="new"][data-theme="dark"] .ab-side-record{background:var(--forest)!
 .ab-pv-edit,.ab-pv-edit:visited,.ab-pv-edit:hover{color:var(--on-forest)!important}
 .ab-bsyn{display:block;font-size:12.5px;color:var(--sky)}
 .spclist .spcsyn{color:var(--sky)}
+.ab-brsheet .ab-sheethead{background:var(--paper)}

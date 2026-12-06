@@ -255,7 +255,7 @@ function abBrowse(){
   const results='<div class="ab-brres"><div class="ab-bhrow"><h2 class="ab-bh">'+esc(heading)+' <span class="ab-note">'+L.length+'</span></h2>'+(lap?sortSel:'')+'</div>'+notes+res+more+'</div>';
   const keepFocus=document.activeElement&&document.activeElement.id==='abBrQ',pos=keepFocus?document.activeElement.selectionStart:0;
   box.innerHTML=top+(lap&&panel?'<div class="ab-brcols"><aside class="ab-brpanel" aria-label="'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'"><h2 class="ab-ptitle">'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'</h2>'+panel+'</aside>'+results+'</div>':results)+
-    (!lap&&panel&&AB_BR.sheet?'<div class="ab-scrim" data-act="br-sheet-close"></div><div class="ab-sheet ab-brsheet" role="dialog" aria-modal="true" aria-label="'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'"><div class="ab-sheethead"><b>'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'</b>'+abBtn(tr('Show ','Visa ','Toon ')+L.length,{act:'br-sheet-close',v:'primary'})+'</div>'+panel+'</div>':'')+brBar();
+    (!lap&&panel&&AB_BR.sheet?'<div class="ab-scrim ab-brscrim" data-brscrim><div class="ab-sheet ab-brsheet" role="dialog" aria-modal="true" aria-label="'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'"><div class="ab-sheethead"><b>'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'</b>'+abBtn(tr('Show ','Visa ','Toon ')+L.length,{act:'br-sheet-close',v:'primary'})+'</div>'+panel+'</div></div>':'')+brBar();
   if(keepFocus){const q=$('#abBrQ');q.focus();try{q.setSelectionRange(pos,pos)}catch(e){}}
   brObserve();if(mode==='site'&&AB_BR.site.src==='map')brMapMount();
 }
@@ -307,6 +307,7 @@ function brListPicker(){
 const brMayPrint=()=>{if(SB&&!CANW){toast(tr('Printing and downloading sheets is for contributors.','Utskrift och nedladdning av blad är för bidragsgivare.','Afdrukken en downloaden van fiches is voor bijdragers.'),'err');return false}return true};
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
+  if(e.target&&e.target.matches&&e.target.matches('[data-brscrim]')){AB_BR.sheet=false;abBrowse();return}
   if(!abNew())return;const a=e.target.closest&&e.target.closest('[data-act],[data-brmode],[data-brf],[data-brsrc],[data-brval],[data-brcaut],[data-brsort],[data-brview]');if(!a)return;
   if(!a.closest('#abBrowse,#abBrPick,.ab-abar'))return;
   const act=a.dataset.act;
@@ -325,7 +326,7 @@ document.addEventListener('click',e=>{
   if(act==='br-more'){AB_BR.more=!AB_BR.more;abBrowse();return}
   if(act==='br-fold'){AB_BR.open[a.dataset.k]=!AB_BR.open[a.dataset.k];abBrowse();return}
   if(act==='br-unfold'){if(a.dataset.k==='no')AB_BR.poor=true;else AB_BR.unk=true;abBrowse();return}
-  if(act==='br-sheet'){AB_BR.sheet=true;abBrowse();return}
+  if(act==='br-sheet'){AB_BR.sheet=true;abBrowse();setTimeout(()=>{const b=document.querySelector('.ab-brsheet .ab-sheethead button');if(b)b.focus()},30);return}
   if(act==='br-sheet-close'){AB_BR.sheet=false;abBrowse();return}
   if(act==='br-menu'){AB_BR.menu=!AB_BR.menu;const m=a.parentNode.querySelector('.ab-bmenu');if(m)m.hidden=!AB_BR.menu;a.setAttribute('aria-expanded',AB_BR.menu);return}
   if(act==='br-print'){AB_BR.menu=false;if(brMayPrint())printSheets(abBrShown());return}
@@ -360,3 +361,6 @@ document.addEventListener('change',e=>{
 });
 let BR_QT=0;
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='abBrQ'){AB_BR.q=e.target.value;AB_BR.n=60;clearTimeout(BR_QT);BR_QT=setTimeout(abBrowse,120)}});
+
+// Phone filter/site sheet (fix 6 Dec): Escape closes it; focus moves into it when it opens.
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&AB_BR.sheet&&document.querySelector('.ab-brscrim')){AB_BR.sheet=false;abBrowse()}});
