@@ -142,26 +142,125 @@ function abStatusSet(text,kind,onClose){
 }
 
 /* ---------- offline outbox: records saved without a connection are kept on this phone and sent later ---------- */
-const AB_OUT_TABLES=['plantings'];
-const abNetErr=e=>!navigator.onLine||/fetch|network|load failed|timed? ?out/i.test(String((e&&(e.message||e.error_description))||e||''));
+/* ---------- Offline outbox (2.15.0 for plant records; 2.16.2 for species sheets, sources, observations, photos) ----------
+   Ruben 9 Dec: edit and add species sheets (sources included) for many species while travelling; everything is sent
+   when the connection is back, hours or days later.
+   - Saves that fail for lack of a connection (or are made while the phone says it is offline) go to the outbox
+     (localStorage ab.outbox: {table,id,data,uid,at,err?}). Photos go to IndexedDB (artblad-outbox/ph) with their thumbnail.
+   - Every row has its id before it is sent, so sending twice is harmless (upsert). Items carry the user id: only the
+     account that made them sends them.
+   - Waiting rows are laid over the data after every load (online or the offline copy), so they show at once and after
+     a restart without a connection.
+   - Sending: when the browser says "online", every minute while something waits, when the app comes to the front, and
+     with "Send now" (More). Photos first, then sheets, observations, plant records. A row the database refuses (not a
+     network problem) stays with its reason and is shown under More; the rest still go.
+   - An expired sign-in after days offline is renewed first; if that is not possible, the items wait for sign-in. */
+const AB_OUT_TABLES=['entries','obs','plantings'];
+const abNetErr=e=>!navigator.onLine||/fetch|network|load failed|timed? ?out|offline/i.test(String((e&&(e.message||e.error_description))||e||''));
+const abAuthErr=e=>/jwt|token|expired|not authenticated|401|refresh/i.test(String((e&&(e.message||e.error_description||e.code))||e||''));
 const abOutbox=()=>{try{return JSON.parse(store.get('ab.outbox')||'[]')}catch(e){return []}};
-function abOutboxStatus(){const n=abOutbox().length;if(n)abStatusSet(tr('Saved on this phone · sends when you are online','Sparat på telefonen · skickas när du är uppkopplad','Opgeslagen op deze telefoon · wordt verstuurd zodra je online bent')+' ('+n+')','out');else{const el=$('#abStatus');if(el&&el.dataset.kind==='out')el.hidden=true}}
+const abOutSet=box=>store.set('ab.outbox',JSON.stringify(box));
+const abOutMine=()=>{const u=meUid();return abOutbox().filter(x=>!x.uid||x.uid===u)};
+let AB_PH_N=0;
+function abOutboxStatus(){
+  const box=abOutMine(),n=box.length+AB_PH_N,bad=box.filter(x=>x.err).length;
+  if(n)abStatusSet((bad?tr('Saved on this phone · ','Sparat på telefonen · ','Opgeslagen op deze telefoon · ')+bad+tr(' could not be sent (see More)',' kunde inte skickas (se Mer)',' konden niet worden verstuurd (zie Meer)'):tr('Saved on this phone · sends when you are online','Sparat på telefonen · skickas när du är uppkopplad','Opgeslagen op deze telefoon · wordt verstuurd zodra je online bent'))+' ('+n+')','out');
+  else{const el=$('#abStatus');if(el&&el.dataset.kind==='out')el.hidden=true}
+}
+// Lay the waiting rows over what was loaded (same shape as applyRows makes), and mark them in META as mine and waiting.
+function abOutboxOverlay(){
+  const box=abOutMine();if(!box.length)return false;const uid=meUid();
+  box.forEach(x=>{if(AB_OUT_TABLES.indexOf(x.table)<0)return;
+    let o=Object.assign({id:x.id},x.data);if(x.table==='entries'&&o.fields)o=lenNorm(Object.assign(o,{fields:normFields(o.fields)}));
+    const a=state[x.table]||(state[x.table]=[]),k=a.findIndex(y=>y.id===x.id);if(k<0)a.push(o);else a[k]=o;
+    const m=META.get(x.id)||{kind:x.table==='entries'?'entry':x.table==='obs'?'obs':'planting',author:uid,createdAt:new Date(x.at||Date.now()).toISOString()};
+    m.pending=true;m.updatedAt=new Date(x.at||Date.now()).toISOString();META.set(x.id,m)});
+  return true;
+}
 function abOutboxAdd(table,rows){
-  const box=abOutbox();rows.forEach(r=>{const i=box.findIndex(x=>x.table===table&&x.id===r.id);const it={table,id:r.id,data:r.data};if(i<0)box.push(it);else box[i]=it});store.set('ab.outbox',JSON.stringify(box));
-  const a=(state[table]||[]).slice();rows.forEach(r=>{const o=Object.assign({id:r.id},r.data);const i=a.findIndex(x=>x.id===r.id);if(i<0)a.push(o);else a[i]=o});state[table]=a;
-  abOutboxStatus();try{refresh()}catch(e){}
+  const box=abOutbox(),uid=meUid()||'',at=Date.now();
+  rows.forEach(r=>{const i=box.findIndex(x=>x.table===table&&x.id===r.id);const it={table,id:r.id,data:r.data,uid,at};if(i<0)box.push(it);else box[i]=it});abOutSet(box);
+  abOutboxOverlay();abOutboxStatus();try{refresh()}catch(e){}
 }
-let abFlushing=false;
-async function abOutboxFlush(){
-  if(abFlushing||!SB||!navigator.onLine)return;const box=abOutbox();if(!box.length)return;abFlushing=true;
-  try{for(const t of AB_OUT_TABLES){const rows=box.filter(x=>x.table===t).map(x=>({id:x.id,data:x.data}));if(rows.length)await abSaveRows0(t,rows)}
-    store.set('ab.outbox','[]');abOutboxStatus();toast(tr('Sent what was saved on this phone','Skickade det som sparats på telefonen','Verstuurd wat op deze telefoon was opgeslagen'))}
-  catch(e){abOutboxStatus()}finally{abFlushing=false}
+// Photos waiting: full photo and thumbnail as blobs in IndexedDB; shown from local object URLs (PENDING_PH, 02-data).
+function abPhDb(){return new Promise((ok,no)=>{if(!window.indexedDB)return no(new Error('no indexedDB'));const q=indexedDB.open('artblad-outbox',1);q.onupgradeneeded=()=>q.result.createObjectStore('ph');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+async function abPhOp(mode,fn){const db=await abPhDb();try{return await new Promise((ok,no)=>{const t=db.transaction('ph',mode);const st=t.objectStore('ph');let out;const q=fn(st);if(q)q.onsuccess=()=>{out=q.result};t.oncomplete=()=>ok(out);t.onerror=()=>no(t.error)})}finally{db.close()}}
+const abPhPut=(id,v)=>abPhOp('readwrite',st=>st.put(v,id));
+const abPhDel=id=>abPhOp('readwrite',st=>st.delete(id));
+const abPhAll=()=>abPhOp('readonly',st=>st.getAll()).then(v=>v||[]);
+async function abPhLoad(){try{const all=await abPhAll(),u=meUid();const mine=all.filter(x=>!x.uid||x.uid===u);mine.forEach(x=>{if(!PENDING_PH.has(x.id))PENDING_PH.set(x.id,URL.createObjectURL(x.full))});AB_PH_N=mine.length}catch(e){AB_PH_N=0}}
+{const up0=PHOTOS.upload.bind(PHOTOS),th0=PHOTOS.thumb.bind(PHOTOS);
+ const keep=async(id,part,blob)=>{let cur=null;try{cur=(await abPhAll()).find(x=>x.id===id)||null}catch(e){}const v=Object.assign(cur||{id,uid:meUid()||'',at:Date.now()},{[part]:blob});await abPhPut(id,v);if(part==='full'){PENDING_PH.set(id,URL.createObjectURL(blob));AB_PH_N++;abOutboxStatus()}};
+ PHOTOS.upload=async function(blob){if(SB&&!navigator.onLine){const id=randHex(16);await keep(id,'full',blob);return{id}}
+   try{return await up0(blob)}catch(e){if(SB&&abNetErr(e)){const id=randHex(16);await keep(id,'full',blob);return{id}}throw e}};
+ PHOTOS.thumb=async function(id,blob){if(PENDING_PH.has(id)){await keep(id,'thumb',blob);return true}return th0(id,blob)};
 }
+// Species sheets, observations: the id is made before sending, then the row is either sent or kept.
+const abSaveEntry0=Data.saveEntry.bind(Data),abSaveMany0=Data.saveMany.bind(Data);
+Data.saveEntry=async function(id,doc){
+  if(!SB)return abSaveEntry0(id,doc);const rid=id||newId();
+  if(!navigator.onLine){luTag(doc);abOutboxAdd('entries',[{id:rid,data:doc}]);return rid}
+  try{await abSaveEntry0(rid,doc);return rid}catch(e){if(abNetErr(e)){abOutboxAdd('entries',[{id:rid,data:doc}]);return rid}throw e}};
+Data.saveObs=async function(doc){
+  if(!SB){mem.obs.push(Object.assign({id:'local'+(++mem.n)},doc));state.obs=mem.obs.slice();refresh();return}
+  const id=newId();
+  if(!navigator.onLine){abOutboxAdd('obs',[{id,data:doc}]);return id}
+  try{const r=await SB.from('obs').upsert({id,data:doc});if(r.error)throw r.error;await loadAll();return id}
+  catch(e){if(abNetErr(e)){abOutboxAdd('obs',[{id,data:doc}]);return id}throw e}};
+Data.saveMany=async function(ents,obs){
+  if(!SB)return abSaveMany0(ents,obs);
+  const q=()=>{ents.forEach(x=>luTag(x.data));if(ents.length)abOutboxAdd('entries',ents.map(x=>({id:x.id,data:x.data})));if(obs.length)abOutboxAdd('obs',obs.map(x=>({id:x.id,data:x.data})))};
+  if(!navigator.onLine){q();return}
+  try{return await abSaveMany0(ents,obs)}catch(e){if(abNetErr(e)){q();return}throw e}};
+// Plant records (2.15.0): saveRow / saveRows keep the row when there is no connection.
 const abSaveRow0=Data.saveRow.bind(Data),abSaveRows0=Data.saveRows.bind(Data);
-Data.saveRow=async function(table,id,doc){try{return await abSaveRow0(table,id,doc)}catch(e){if(AB_OUT_TABLES.indexOf(table)>=0&&abNetErr(e)){const rid=id||newId();abOutboxAdd(table,[{id:rid,data:doc}]);return rid}throw e}};
-Data.saveRows=async function(table,rows){try{return await abSaveRows0(table,rows)}catch(e){if(AB_OUT_TABLES.indexOf(table)>=0&&abNetErr(e)){abOutboxAdd(table,rows);return}throw e}};
+Data.saveRow=async function(table,id,doc){if(SB&&AB_OUT_TABLES.indexOf(table)>=0){const rid=id||newId();if(!navigator.onLine){abOutboxAdd(table,[{id:rid,data:doc}]);return rid}
+  try{return await abSaveRow0(table,rid,doc)}catch(e){if(abNetErr(e)){abOutboxAdd(table,[{id:rid,data:doc}]);return rid}throw e}}return abSaveRow0(table,id,doc)};
+Data.saveRows=async function(table,rows){try{return await abSaveRows0(table,rows)}catch(e){if(SB&&AB_OUT_TABLES.indexOf(table)>=0&&abNetErr(e)){abOutboxAdd(table,rows);return}throw e}};
+let abFlushing=false;
+async function abOutboxFlush(force){
+  if(abFlushing||!SB||!navigator.onLine)return;
+  let phs=[];try{phs=(await abPhAll()).filter(x=>!x.uid||x.uid===meUid())}catch(e){}
+  const box=abOutMine().filter(x=>force||!x.err);if(!box.length&&!phs.length)return;
+  if(!meUid())return;abFlushing=true;let sent=0;
+  try{
+    try{await SB.auth.getSession()}catch(e){}
+    for(const ph of phs){if(!ph.full){await abPhDel(ph.id);continue}
+      let r=await SB.storage.from('photos').upload(ph.id+'.jpg',ph.full,{contentType:'image/jpeg',upsert:true});if(r.error)throw r.error;
+      if(ph.thumb){r=await SB.storage.from('photos').upload(ph.id+'_t.jpg',ph.thumb,{contentType:'image/jpeg',upsert:true});if(r.error&&abNetErr(r.error))throw r.error}
+      await abPhDel(ph.id);AB_PH_N=Math.max(0,AB_PH_N-1);sent++}
+    const up=async(t,items)=>{const r=await SB.from(t).upsert(items.map(x=>projRow(t,x.id,x.data)));if(r.error)throw r.error};
+    const drop=items=>{const ids=new Set(items.map(x=>x.table+'|'+x.id));abOutSet(abOutbox().filter(x=>!ids.has(x.table+'|'+x.id)))};
+    for(const t of AB_OUT_TABLES){const items=box.filter(x=>x.table===t);if(!items.length)continue;
+      try{await up(t,items);drop(items);sent+=items.length}
+      catch(e){if(abNetErr(e)||abAuthErr(e))throw e;
+        for(const it of items){try{await up(t,[it]);drop([it]);sent++}
+          catch(e2){if(abNetErr(e2)||abAuthErr(e2))throw e2;const b=abOutbox();const k=b.findIndex(x=>x.table===it.table&&x.id===it.id);if(k>=0){b[k].err=errMsg(e2);abOutSet(b)}}}}}
+  }catch(e){}
+  finally{abFlushing=false;abOutboxStatus();
+    if(sent){toast(tr('Sent what was saved on this phone','Skickade det som sparats på telefonen','Verstuurd wat op deze telefoon was opgeslagen')+' ('+sent+')');try{await loadAll()}catch(e){}}
+    if(AB_VIEW==='more'&&typeof abMore==='function')abMore()}
+}
+// More: what waits on this phone, with Send now and Remove (2.16.2).
+function abOutboxHTML(){
+  const box=abOutMine();if(!box.length&&!AB_PH_N)return '';
+  const name=x=>{const d=x.data||{};if(x.table==='entries')return '<i>'+esc(d.latin||'')+'</i>'+(d.fields&&d.fields.cultivar?' '+esc(cvQ(d.fields.cultivar)):'')+' · '+esc(tr('sheet','artblad','soortblad'));
+    if(x.table==='obs')return '<i>'+esc(d.latin||'')+'</i> · '+esc(tr('observation','observation','waarneming'));return esc((typeof plTitle==='function'?plTitle(Object.assign({id:x.id},d)):'')||tr('plant record','planteringspost','plantnotitie'))};
+  const when=x=>x.at?new Date(x.at).toISOString().slice(0,16).replace('T',' '):'';
+  let rows=box.map(x=>'<div class="ab-row"><span class="ab-row-main"><span>'+name(x)+'</span><span class="ab-note">'+esc(when(x))+(x.err?' · '+esc(tr('not sent: ','inte skickad: ','niet verstuurd: ')+x.err):'')+'</span></span><button type="button" class="ab-btn ab-btn-quiet" data-act="ab-out-rm" data-k="'+esc(x.table+'|'+x.id)+'" aria-label="'+esc(tr('Remove from this phone','Ta bort från telefonen','Verwijderen van deze telefoon'))+'">'+esc(tr('Remove','Ta bort','Verwijderen'))+'</button></div>').join('');
+  if(AB_PH_N)rows+='<div class="ab-row"><span class="ab-row-main"><span>'+esc(AB_PH_N+' '+(AB_PH_N===1?tr('photo','foto','foto'):tr('photos','foton','foto’s')))+'</span></span></div>';
+  return abCard('<p class="ab-note" style="margin-top:0">'+esc(tr('Saved on this phone. They are sent by themselves when there is a connection; "Remove" throws one away for good.','Sparat på telefonen. De skickas av sig själva när det finns en uppkoppling; ”Ta bort” slänger en för gott.','Opgeslagen op deze telefoon. Ze worden vanzelf verstuurd zodra er verbinding is; “Verwijderen” gooit er een definitief weg.'))+'</p><div class="ab-list" style="margin:0">'+rows+'</div><div class="acts">'+abBtn(tr('Send now','Skicka nu','Nu versturen'),{act:'ab-out-send',v:'primary'})+'</div>',{label:tr('Waiting to be sent','Väntar på att skickas','Wacht op verzending')+' ('+(box.length+AB_PH_N)+')'});
+}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act=ab-out-send],[data-act=ab-out-rm]');if(!a)return;
+  if(a.dataset.act==='ab-out-send'){if(!navigator.onLine){toast(tr('No connection yet','Ingen uppkoppling än','Nog geen verbinding'),'err');return}abOutboxFlush(true);return}
+  const k=a.dataset.k;if(!confirm(tr('Throw this away? It has not been sent.','Slänga detta? Det har inte skickats.','Dit weggooien? Het is niet verstuurd.')))return;abOutboxRemove(k).then(()=>{if(typeof abMore==='function')abMore()})});
+// Remove one waiting item (from More), or all items that could not be sent.
+async function abOutboxRemove(key){const [t,id]=key.split('|');if(t==='ph'){try{await abPhDel(id)}catch(e){}PENDING_PH.delete(id);await abPhLoad()}else abOutSet(abOutbox().filter(x=>!(x.table===t&&x.id===id)));abOutboxStatus();try{await loadAll()}catch(e){}}
+{const a0=applyRows;applyRows=function(r,adm){a0(r,adm);abOutboxOverlay()}}
 addEventListener('online',()=>{abOutboxFlush()});
+setInterval(()=>{if(navigator.onLine&&(abOutMine().some(x=>!x.err)||AB_PH_N))abOutboxFlush()},60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')abOutboxFlush()});
+abPhLoad().then(()=>{abOutboxStatus();setTimeout(()=>abOutboxFlush(),4000)});
 
 /* ---------- Record (+): the field sheet ---------- */
 function abRecordOpen(){

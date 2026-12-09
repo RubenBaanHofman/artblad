@@ -52,7 +52,7 @@ function applyRows(r,adm){
 function offBanner(){
   const b=$('#banner');if(!OFFLINE_AT)return;b.hidden=false;
   const d=new Date(OFFLINE_AT),when=d.toLocaleDateString(LOC())+' '+d.toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'});
-  b.textContent=tr('Offline: showing the copy on this device from ','Offline: visar kopian på den här enheten från ','Offline: de kopie op dit apparaat van ')+when+tr('. Changes cannot be saved until the connection is back.','. Ändringar kan inte sparas förrän anslutningen är tillbaka.',' wordt getoond. Wijzigingen kunnen pas worden opgeslagen als de verbinding terug is.');
+  b.textContent=tr('Offline: showing the copy on this device from ','Offline: visar kopian på den här enheten från ','Offline: de kopie op dit apparaat van ')+when+tr('. Species sheets, observations, photos and plant records you save are kept on this device and sent when the connection is back.','. Artblad, observationer, foton och planteringsposter du sparar behålls på enheten och skickas när anslutningen är tillbaka.',' wordt getoond. Soortbladen, waarnemingen, foto’s en plantnotities die je opslaat blijven op dit apparaat en worden verstuurd zodra de verbinding terug is.');
 }
 async function loadAll(){
   if(!SB)return;
@@ -178,9 +178,11 @@ async function shrink(blob,max,q){
 }
 async function uploadPhoto(file){if(!ASSETS)throw new Error('Photos can be added by people with edit access.');const b=await shrink(file,1600,.82);const r=await ASSETS.upload(b);
   try{if(ASSETS.thumb)await ASSETS.thumb(r.id,await shrink(file,360,.72))}catch(e){}return r.id}
-const blobSrc=id=>String(cfg.SUPABASE_URL||'').replace(/\/+$/,'')+'/storage/v1/object/public/photos/'+id+'.jpg';
+// 2.16.2: photos taken offline are shown from the phone until they are sent (21a outbox).
+const PENDING_PH=new Map();
+const blobSrc=id=>PENDING_PH.get(id)||String(cfg.SUPABASE_URL||'').replace(/\/+$/,'')+'/storage/v1/object/public/photos/'+id+'.jpg';
 // Lists show a small copy (id_t.jpg, about 20 KB); older photos without one fall back to the full photo.
-const thumbSrc=id=>String(cfg.SUPABASE_URL||'').replace(/\/+$/,'')+'/storage/v1/object/public/photos/'+id+'_t.jpg';
+const thumbSrc=id=>PENDING_PH.get(id)||String(cfg.SUPABASE_URL||'').replace(/\/+$/,'')+'/storage/v1/object/public/photos/'+id+'_t.jpg';
 const thumbImg=(id,lazy)=>'<img src="'+thumbSrc(id)+'" alt=""'+(lazy?' loading="lazy"':'')+' onerror="this.onerror=null;this.src=\''+blobSrc(id)+'\'">';
 async function dataUrl(id){
   try{const r=await fetch(blobSrc(id));if(!r.ok)return null;const b=await shrink(await r.blob(),640,.74);

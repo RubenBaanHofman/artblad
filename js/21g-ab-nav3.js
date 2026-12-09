@@ -99,6 +99,7 @@ abMore=function(){
   if(SESSION&&SESSION.user)h+=abCard('<div class="ab-acct-line"><span class="ab-acct ab-acct-l" aria-hidden="true">'+esc((me||'?').charAt(0).toUpperCase())+'</span><span><b>'+esc(me)+'</b><span class="ab-note"> · '+esc(roleName(isAdmin()?'admin':CANW?'contributor':'viewer'))+'</span></span></div>'+
     '<div class="acts">'+abBtn(tr('Change username','Ändra användarnamn','Gebruikersnaam wijzigen'),{act:'set-name'})+'</div>',{label:tr('Account','Konto','Account')});
   if(adm)h+=abCard('<div class="ab-list" style="margin:0">'+link('#admin',abW('adminD'),tr('Review queue, dashboard, service check','Granskningskö, översikt, tjänstekontroll','Beoordelingswachtrij, dashboard, servicecontrole'),cnt?'<b class="ab-count">'+cnt+'</b> ›':'›')+'</div>',{label:tr('Admin','Admin','Beheer')});
+  h+=abOutboxHTML();
   h+=abCard('<div class="ab-list" style="margin:0">'+link('#gstart',tr('Start a garden','Starta en trädgård','Begin een tuin'))+'</div>');
   h+=abCard('<p class="ab-label">'+esc(tr('Language','Språk','Taal'))+'</p><div class="ab-seg" role="group">'+[['en','English'],['sv','Svenska'],['nl','Nederlands']].map(l=>'<button type="button" data-lang="'+l[0]+'" aria-pressed="'+(state.lang===l[0])+'">'+l[1]+'</button>').join('')+'</div>'+
     '<p class="ab-label">'+esc(tr('Text size','Textstorlek','Tekstgrootte'))+'</p><div class="ab-seg" role="group">'+[['0.9','A−'],['1','A'],['1.12','A+']].map(o=>'<button type="button" data-zoom="'+o[0]+'" aria-pressed="'+(z===String(Number(o[0])))+'">'+o[1]+'</button>').join('')+'</div>'+

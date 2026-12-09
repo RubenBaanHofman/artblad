@@ -33,6 +33,9 @@ function splashEnd(){
     setTimeout(()=>{el.hidden=true;el.classList.remove('out','go');lg.style.transform=''},650);
   },wait);
 }
+let OFFLINE_SESSION=false;
+function offlineSession(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^sb-.*-auth-token$/.test(k)){const v=JSON.parse(localStorage.getItem(k));const x=v&&(v.currentSession||v);if(x&&x.user&&x.user.id)return x}}}catch(e){}return null}
+addEventListener('online',async()=>{if(!OFFLINE_SESSION||!SB)return;try{const r=await SB.auth.getSession();if(r.data&&r.data.session){OFFLINE_SESSION=false;SESSION=r.data.session;abOutboxFlush()}else if(!(r.error&&abNetErr(r.error))){OFFLINE_SESSION=false;applySession(null)}}catch(e){}});
 async function applySession(s){
   const uid=s&&s.user?s.user.id:null;
   if(uid===curUid)return;
@@ -45,9 +48,12 @@ async function applySession(s){
     stopRealtime();state.entries=[];state.obs=[];state.plantings=[];state.lists=[];state.comments=[];state.trashC=[];state.trashE=[];state.trashO=[];META.clear();PROFILES.clear();MYROLE='viewer';revSet(null);afRows=[];$('#admBody').innerHTML='';$('#revBox').innerHTML='';document.body.classList.remove('admin');CANW=false;ASSETS=null;Fav.ref=null;Fav.loadLocal();loaded=true;
     namePrompted=false;$('#nameBox').hidden=true;document.body.classList.add('ro','nophoto');renderAcct();refresh();splashEnd();return;
   }
-  CANW=false;MYROLE='viewer';
-  if(uid){try{const r=await SB.rpc('my_role');if(!r.error&&r.data)MYROLE=r.data;else{const q=await SB.rpc('is_editor');if(q.data===true)MYROLE='contributor'}}catch(e){}}
+  CANW=false;MYROLE='viewer';let roleOk=false;
+  if(uid){try{const r=await SB.rpc('my_role');if(!r.error)roleOk=true;if(!r.error&&r.data)MYROLE=r.data;else{const q=await SB.rpc('is_editor');if(q.data===true)MYROLE='contributor'}}catch(e){}}
   if(uid&&MYROLE==='viewer'){try{const q=await SB.rpc('is_editor');if(q.data===true)MYROLE='contributor'}catch(e){}}
+  // 2.16.2: the role is remembered per account on this device, so editing works when the app starts offline.
+  if(uid&&!roleOk){const m=store.get('ab.role.'+uid);if(m&&MYROLE==='viewer')MYROLE=m}
+  else if(uid)store.set('ab.role.'+uid,MYROLE);
   CANW=MYROLE==='admin'||MYROLE==='contributor';
   if(uid&&!/^#s-/.test(location.hash||'')){if(location.hash&&location.hash!=='#home')location.hash='home';else show('home')}
   document.body.classList.toggle('admin',MYROLE==='admin');
@@ -111,9 +117,14 @@ addEventListener('resize',dockSize);addEventListener('load',dockSize);
     bn.hidden=false;bn.textContent='The address in config.js is the Supabase website, not your Project URL. Use the one that looks like https://abcdefgh.supabase.co.';loaded=true;refresh();return;
   }
   SB=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
-  SB.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>applySession(s),0)});
+  // Without a connection an expired sign-in reports "no session"; that is not a sign-out (2.16.2).
+  SB.auth.onAuthStateChange((ev,s)=>{if(!s&&ev!=='SIGNED_OUT'&&(OFFLINE_SESSION||!navigator.onLine)&&offlineSession())return;setTimeout(()=>applySession(s),0)});
   const r=await SB.auth.getSession();
-  await applySession(r.data&&r.data.session);
+  // 2.16.2: started without a connection and the sign-in needs renewing (it lasts about an hour): use the sign-in
+  // stored on this device to open the offline copy and save into the outbox; it is renewed when the connection is back.
+  let s0=r.data&&r.data.session;
+  if(!s0&&(!navigator.onLine||(r.error&&abNetErr(r.error)))){s0=offlineSession();if(s0)OFFLINE_SESSION=true}
+  await applySession(s0);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SB&&(curUid||cfg.PUBLIC_READ))loadAll()});
 })();
 // 2.6.0: offline start (sw.js keeps a copy of the site's own files; network first, so updates are never held back).
