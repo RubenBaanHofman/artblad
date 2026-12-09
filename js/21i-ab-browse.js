@@ -20,7 +20,7 @@ const AB_BR={mode:store.get('ab.browse.mode')||'all',q:'',sort:store.get('ab.bro
   site:{src:'',place:'',garden:'',vals:{},tags:{},geo:'',busy:false,note:''},limit:store.get('ab.browse.limit')!=='0',target:''};
 AB_BR.f.sets=Object.assign(brFDefault().sets,AB_BR.f.sets||{});
 const brSave=()=>{store.set('ab.browse.f',JSON.stringify(AB_BR.f));store.set('ab.browse.mode',AB_BR.mode);store.set('ab.browse.sort',AB_BR.sort);if(AB_BR.view)store.set('ab.browse.view',AB_BR.view);store.set('ab.browse.limit',AB_BR.limit?'1':'0')};
-function abBrowseMode(m,silent){if(['all','site','filter'].indexOf(m)<0)m='all';AB_BR.mode=m;AB_BR.n=60;brSave();if(!silent&&AB_VIEW==='browse')abBrowse()}
+function abBrowseMode(m,silent){if(['all','site','filter'].indexOf(m)<0)m='all';if(m!==AB_BR.mode){AB_BR.n=60;AB_BR.pos=null}AB_BR.mode=m;brSave();if(!silent&&AB_VIEW==='browse')abBrowse()}
 const brLab=o=>tr(o.en,o.sv);
 
 /* ---------- filters ---------- */
@@ -55,7 +55,7 @@ function brSiteFrom(src,place){
   if(src==='garden'&&g){const sp=abSpot(g);put('sun',sp.sun?abSunK(sp.sun):'');put('moist5',sp.moist5||'');put('soil',sp.soil);put('ph',sp.ph);put('low',sp.low);put('gdd',sp.gdd);put('zone',g.szone||(g.site&&g.site.szone)||'');}
   if(src==='place'){const hit=brPlaces().find(x=>x.pl.id===place);S.place=place||'';if(hit){const sp=abSpot(hit.g,hit.pl);put('sun',abSunK(sp.sun));put('moist5',sp.moist5);put('soil',sp.soil);put('ph',sp.ph);put('low',sp.low);put('gdd',sp.gdd);put('zone',hit.g.szone||'')}}
   if(src==='map'&&!S.geo){const g2=abPrimary();if(g2&&hasPt(g2))S.geo=g2.lat+', '+g2.lng}
-  AB_BR.n=60;
+  AB_BR.n=60;AB_BR.pos=null;
 }
 // Every place (bed, zone, row, block) of every garden I am in.
 function brPlaces(){const out=[];abGardens().forEach(g=>(g.places||[]).forEach(pl=>out.push({g,pl})));return out}
@@ -82,7 +82,7 @@ async function brFromMap(){
   const sc=ok(s)?soilClass(s.value):null;if(sc&&sc.soil.length){S.vals.soil=sc.soil[0];S.tags.soil='map';got.push(tr('soil','jord','grond'))}
   const m=moistGuess(sc,ok(p)?p.value:null);if(m!=null){S.vals.moist5=m;S.tags.moist5='map';got.push(tr('moisture (rough guess)','fukt (grov uppskattning)','vocht (ruwe schatting)'))}
   S.busy=false;S.note=got.length?tr('From the map: ','Från kartan: ','Van de kaart: ')+got.join(', ')+'. '+tr('Light is not filled in.','Ljus fylls inte i.','Licht wordt niet ingevuld.'):tr('Nothing found for this point (no connection, or no map data here).','Inget hittades för den här punkten (ingen anslutning, eller inga kartdata här).','Niets gevonden voor dit punt (geen verbinding, of geen kaartgegevens hier).');
-  AB_BR.n=60;abBrowse();
+  AB_BR.n=60;AB_BR.pos=null;abBrowse();
 }
 
 /* ---------- the list of species shown ---------- */
@@ -318,10 +318,10 @@ document.addEventListener('click',e=>{
   if(!a.closest('#abBrowse,#abBrPick,.ab-abar'))return;
   const act=a.dataset.act;
   if(a.dataset.brmode){abBrowseMode(a.dataset.brmode);return}
-  if(a.dataset.brf){const S=AB_BR.f.sets[a.dataset.brf],v=a.dataset.v,i=S.indexOf(v);if(i>=0)S.splice(i,1);else S.push(v);AB_BR.n=60;brSave();abBrowse();return}
+  if(a.dataset.brf){const S=AB_BR.f.sets[a.dataset.brf],v=a.dataset.v,i=S.indexOf(v);if(i>=0)S.splice(i,1);else S.push(v);AB_BR.n=60;AB_BR.pos=null;brSave();abBrowse();return}
   if(a.dataset.brcaut){const S=AB_BR.f.caut,v=a.dataset.brcaut,i=S.indexOf(v);if(i>=0)S.splice(i,1);else S.push(v);brSave();abBrowse();return}
   if(a.dataset.brsrc){const k=a.dataset.brsrc;if(k==='place'&&!AB_BR.site.place){const p=brPlaces()[0];brSiteFrom('place',p?p.pl.id:'')}else brSiteFrom(k,AB_BR.site.place);abBrowse();return}
-  if(a.dataset.brval){const k=a.dataset.brval,v=a.dataset.v,S=AB_BR.site;if(String(S.vals[k])===String(v)){delete S.vals[k]}else S.vals[k]=k==='moist5'?Number(v):v;delete S.tags[k];AB_BR.n=60;abBrowse();return}
+  if(a.dataset.brval){const k=a.dataset.brval,v=a.dataset.v,S=AB_BR.site;if(String(S.vals[k])===String(v)){delete S.vals[k]}else S.vals[k]=k==='moist5'?Number(v):v;delete S.tags[k];AB_BR.n=60;AB_BR.pos=null;abBrowse();return}
   if(a.dataset.brsort){AB_BR.sort=a.dataset.brsort;AB_BR.menu=false;brSave();abBrowse();return}
   if(a.dataset.brview){AB_BR.view=a.dataset.brview;AB_BR.menu=false;brSave();abBrowse();return}
   if(!act)return;
@@ -367,7 +367,29 @@ document.addEventListener('change',e=>{
   if(t.hasAttribute('data-brgeo')){AB_BR.site.geo=t.value.trim();return}
 });
 let BR_QT=0;
-document.addEventListener('input',e=>{if(e.target&&e.target.id==='abBrQ'){AB_BR.q=e.target.value;AB_BR.n=60;clearTimeout(BR_QT);BR_QT=setTimeout(abBrowse,120)}});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='abBrQ'){AB_BR.q=e.target.value;AB_BR.n=60;AB_BR.pos=null;clearTimeout(BR_QT);BR_QT=setTimeout(abBrowse,120)}});
 
 // Phone filter/site sheet (fix 6 Dec): Escape closes it; focus moves into it when it opens.
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&AB_BR.sheet&&document.querySelector('.ab-brscrim')){AB_BR.sheet=false;abBrowse()}});
+
+/* 2.16.1 (Ruben 9 Dec): coming back to Browse lands where you left it. While Browse is shown, the first card or row
+   at the top of the screen is remembered (with how many cards were drawn). Returning from a species page (or any other
+   screen) draws at least as many cards again and scrolls that card back to the same height. Changing the mode, a
+   filter, the site or the search forgets the place (the list is a different one then). */
+let BR_RAF=0,BR_HOLD=false;
+function brMark(){BR_RAF=0;if(BR_HOLD||AB_VIEW!=='browse'||AB_BR.sheet)return;const box=document.getElementById('abBrowse');if(!box||box.offsetParent===null)return;
+  const top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh'))||0;
+  const items=box.querySelectorAll('.ab-bcard,.ab-brow');let hit=null;
+  for(const el of items){const r=el.getBoundingClientRect();if(r.bottom>top+8){hit=el;break}}
+  const inp=hit&&hit.querySelector('[data-brsel]');
+  AB_BR.pos={y:scrollY,n:AB_BR.n,sid:inp?inp.getAttribute('data-brsel'):'',off:hit?hit.getBoundingClientRect().top:0};
+}
+addEventListener('scroll',()=>{if(AB_VIEW==='browse'&&!BR_RAF)BR_RAF=requestAnimationFrame(brMark)},{passive:true});
+function brRestore(){const P=AB_BR.pos;if(!P||!P.y){BR_HOLD=false;return}
+  if(AB_BR.n<P.n){AB_BR.n=P.n;abBrowse()}
+  const go=()=>{const inp=P.sid&&document.querySelector('#abBrowse [data-brsel="'+(window.CSS&&CSS.escape?CSS.escape(P.sid):P.sid)+'"]');
+    const el=inp&&inp.closest('.ab-bcard,.ab-brow');
+    if(el)window.scrollTo(0,el.getBoundingClientRect().top+scrollY-P.off);else window.scrollTo(0,P.y)};
+  go();requestAnimationFrame(()=>{go();requestAnimationFrame(()=>{BR_HOLD=false})});
+}
+{const s1=abShown;abShown=function(v){if(v==='browse'&&abNew())BR_HOLD=true;s1(v);if(v==='browse'&&abNew())setTimeout(brRestore,0)}}
