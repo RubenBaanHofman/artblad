@@ -551,3 +551,13 @@ html[data-ui="new"] #v-add>.ab-formbar{display:flex!important;position:sticky;bo
 html[data-ui="new"] .ab-formbar .notch{width:100%;box-sizing:border-box;border:1px solid var(--line)!important;border-radius:var(--radius-l)!important;background:var(--surface)!important;box-shadow:var(--shadow-sheet)!important;padding:10px 12px!important;gap:8px!important}
 html[data-ui="new"] .ab-formbar .btn{min-height:var(--ab-touch,48px)}
 @media (min-width:900px){html[data-ui="new"] #v-add>.ab-formbar{bottom:var(--space-4)}}
+/* 2.16.3: left column holds "Your site" and "Plant wishes" as two windows; the column scrolls on its own */
+.ab-brside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;display:flex;flex-direction:column;gap:var(--space-4)}
+.ab-brside>.ab-brpanel{position:static;max-height:none;overflow:visible}
+.ab-lownote .ab-linkbtn{font-weight:600}
+.ab-opt>input{width:auto!important;min-width:0;flex:none;margin:0}.ab-opt>span{flex:1;min-width:0}
+/* 2.16.3 (Ruben 9 Dec): "Plant wishes" stands NEXT to "Your site" (three columns); each window scrolls on its own.
+   Under 1200 px wide there is no room for three columns, so the two windows stack in one column there. */
+.ab-brcols3{grid-template-columns:300px 280px minmax(0,1fr);gap:var(--space-4)}
+.ab-brcols3 .ab-bgrid,.ab-brcols3 .ab-bgrid4{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+@media (max-width:1199px){.ab-brcols3{grid-template-columns:300px minmax(0,1fr)}.ab-brcols3>.ab-brwish{grid-column:1;position:static;max-height:none}.ab-brcols3>.ab-brres{grid-column:2;grid-row:1/span 2}}
