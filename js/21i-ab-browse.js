@@ -277,7 +277,7 @@ function abBrowse(){
   if(outside>0)notes+='<p class="ab-note">'+esc(outside+' '+tr('more matches outside your filters','fler träffar utanför dina filter','meer treffers buiten je filters'))+' · <button type="button" class="ab-linkbtn" data-act="br-clear">'+esc(tr('clear filters','rensa filter','filters wissen'))+'</button></p>';
   if(AB_BR.target){const T=listById(AB_BR.target);if(T)notes='<p class="ab-banner2">'+esc(tr('Choosing species for ','Väljer arter till ','Soorten kiezen voor ')+T.name)+' · <button type="button" class="ab-linkbtn" data-act="br-target-off">'+esc(tr('stop','sluta','stoppen'))+'</button></p>'+notes}
   // results
-  const card=view==='list'?brRow:brCard,wrapC=view==='list'?'ab-blist':'ab-bgrid'+(lap&&mode==='all'?' ab-bgrid4':'');
+  const card=view==='list'?brRow:brCard,wrapC=view==='list'?'ab-blist':'ab-bgrid'+(lap&&(mode==='all'||AB_BR.hide.side&&(mode!=='site'||AB_BR.hide.wish))?' ab-bgrid4':'');
   let res='';const fitOf=new Map();if(groups)Object.values(groups).forEach(G=>G.forEach(x=>fitOf.set(x.s.sid,x.fit)));
   const cvBlock=s=>AB_BR.f.cv&&(s.cvs||[]).length?'<div class="ab-bcvs">'+s.cvs.map(c=>'<a class="ab-chip" href="#s-'+esc(c.ref)+'">'+esc(cvQ(c.cv))+'</a>').join('')+'</div>':'';
   const render=arr=>arr.map(s=>card(s,fitOf.get(s.sid))+cvBlock(s)).join('');
