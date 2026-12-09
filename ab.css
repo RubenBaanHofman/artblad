@@ -561,3 +561,8 @@ html[data-ui="new"] .ab-formbar .btn{min-height:var(--ab-touch,48px)}
 .ab-brcols3{grid-template-columns:300px 280px minmax(0,1fr);gap:var(--space-4)}
 .ab-brcols3 .ab-bgrid,.ab-brcols3 .ab-bgrid4{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 @media (max-width:1199px){.ab-brcols3{grid-template-columns:300px minmax(0,1fr)}.ab-brcols3>.ab-brwish{grid-column:1;position:static;max-height:none}.ab-brcols3>.ab-brres{grid-column:2;grid-row:1/span 2}}
+/* 2.16.4: Hide / Show for the laptop panels on Browse */
+.ab-phead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2)}
+.ab-phead .ab-ptitle{margin-bottom:4px}
+.ab-phide{min-height:32px;padding:0 10px;font-size:13px;flex:none}
+.ab-pshows{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0 0 var(--space-3)}

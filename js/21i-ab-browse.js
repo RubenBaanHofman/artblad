@@ -23,6 +23,11 @@ AB_BR.f.sets=Object.assign(brFDefault().sets,AB_BR.f.sets||{});
 // best fit by default (its own sort, ab.browse.ssort); sheets under 35 % complete are hidden in Fit a site unless shown.
 if(!brJ('ab.browse.f',{}).v){AB_BR.f.ann=true;AB_BR.f.v=2}
 AB_BR.ssort=store.get('ab.browse.ssort')||'fit';AB_BR.low=store.get('ab.browse.low')==='1';
+// 2.16.4: laptop panels can be hidden so the results get the width (Ruben 9 Dec). Kept per browser.
+AB_BR.hide=(()=>{try{return Object.assign({side:false,wish:false},JSON.parse(store.get('ab.browse.hide')||'{}'))}catch(e){return{side:false,wish:false}}})();
+function brHideSave(){store.set('ab.browse.hide',JSON.stringify(AB_BR.hide))}
+function brHideBtn(k){return '<button type="button" class="ab-btn ab-btn-quiet ab-phide" data-act="br-hide" data-k="'+k+'" aria-label="'+esc(tr('Hide this panel','Dölj panelen','Paneel verbergen'))+'">'+esc(tr('Hide','Dölj','Verbergen'))+'</button>'}
+function brWishCount(){return BR_WISH.reduce((n,k)=>n+((AB_BR.f.sets[k]||[]).length),0)+(AB_BR.f.edib?1:0)}
 const brSortKey=()=>AB_BR.mode==='site'?AB_BR.ssort:AB_BR.sort;
 function brSetSort(v){if(AB_BR.mode==='site')AB_BR.ssort=v;else AB_BR.sort=v==='fit'?'az':v;AB_BR.n=60;AB_BR.pos=null;brSave()}
 // Fit score on the four site factors Ruben named (winter, soil, moisture, light): fits 2, partly 1, unknown 0, poor -3.
@@ -291,8 +296,15 @@ function abBrowse(){
   const top=lap?'<div class="ab-brtop">'+abHead(abW('browse'))+seg+search+'</div>':abHead(abW('browse'))+seg+search+'<div class="ab-brbar">'+phoneBtn+sortSel+'</div>';
   const results='<div class="ab-brres"><div class="ab-bhrow"><h2 class="ab-bh">'+esc(heading)+' <span class="ab-note">'+L.length+'</span></h2>'+(lap?sortSel:'')+'</div>'+notes+res+more+'</div>';
   const keepFocus=document.activeElement&&document.activeElement.id==='abBrQ',pos=keepFocus?document.activeElement.selectionStart:0;
-  const wish=lap&&mode==='site'?'<section class="ab-brpanel" aria-label="'+esc(tr('Plant wishes','Växtönskemål','Plantwensen'))+'"><h2 class="ab-ptitle">'+esc(tr('Plant wishes','Växtönskemål','Plantwensen'))+'</h2><p class="ab-note" style="margin-top:0">'+esc(tr('Where it goes, what it should do, what you want to eat.','Var den ska stå, vad den ska göra, vad du vill äta.','Waar hij komt, wat hij moet doen, wat je wilt eten.'))+'</p>'+brWishPanel()+'</section>':'';
-  box.innerHTML=top+(lap&&panel?'<div class="ab-brcols'+(wish?' ab-brcols3':'')+'"><div class="ab-brside"><section class="ab-brpanel" aria-label="'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'"><h2 class="ab-ptitle">'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'</h2>'+panel+'</section></div>'+(wish?'<div class="ab-brside ab-brwish">'+wish+'</div>':'')+results+'</div>':results)+
+  const wishOn=lap&&mode==='site',wish=wishOn&&!AB_BR.hide.wish?'<section class="ab-brpanel" aria-label="'+esc(tr('Plant wishes','Växtönskemål','Plantwensen'))+'"><div class="ab-phead"><h2 class="ab-ptitle">'+esc(tr('Plant wishes','Växtönskemål','Plantwensen'))+'</h2>'+brHideBtn('wish')+'</div><p class="ab-note" style="margin-top:0">'+esc(tr('Where it goes, what it should do, what you want to eat.','Var den ska stå, vad den ska göra, vad du vill äta.','Waar hij komt, wat hij moet doen, wat je wilt eten.'))+'</p>'+brWishPanel()+'</section>':'';
+  const sideT=mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'),sideOn=lap&&panel&&!AB_BR.hide.side;
+  // hidden panels come back from a row of buttons above the results
+  let shows='';
+  if(lap&&panel&&AB_BR.hide.side)shows+='<button type="button" class="ab-chip ab-pshow" data-act="br-show" data-k="side">'+esc(tr('Show ','Visa ','Toon ')+sideT.toLowerCase()+(mode==='site'&&sn?' · '+sn:mode==='filter'&&fc?' · '+fc:''))+'</button>';
+  if(wishOn&&AB_BR.hide.wish){const wn=brWishCount();shows+='<button type="button" class="ab-chip ab-pshow" data-act="br-show" data-k="wish">'+esc(tr('Show plant wishes','Visa växtönskemål','Toon plantwensen')+(wn?' · '+wn:''))+'</button>'}
+  const results2=shows?results.replace('<div class="ab-brres">','<div class="ab-brres"><div class="ab-pshows">'+shows+'</div>'):results;
+  const ncol=(sideOn?1:0)+(wish?1:0);
+  box.innerHTML=top+(ncol?'<div class="ab-brcols'+(ncol===2?' ab-brcols3':'')+'">'+(sideOn?'<div class="ab-brside"><section class="ab-brpanel" aria-label="'+esc(sideT)+'"><div class="ab-phead"><h2 class="ab-ptitle">'+esc(sideT)+'</h2>'+brHideBtn('side')+'</div>'+panel+'</section></div>':'')+(wish?'<div class="ab-brside ab-brwish">'+wish+'</div>':'')+results2+'</div>':results2)+
     (!lap&&panel&&AB_BR.sheet?'<div class="ab-scrim ab-brscrim" data-brscrim><div class="ab-sheet ab-brsheet" role="dialog" aria-modal="true" aria-label="'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'"><div class="ab-sheethead"><b>'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'</b>'+abBtn(tr('Show ','Visa ','Toon ')+L.length,{act:'br-sheet-close',v:'primary'})+'</div>'+panel+'</div></div>':'')+brBar();
   if(keepFocus){const q=$('#abBrQ');q.focus();try{q.setSelectionRange(pos,pos)}catch(e){}}
   brObserve();if(mode==='site'&&AB_BR.site.src==='map')brMapMount();
@@ -365,6 +377,7 @@ document.addEventListener('click',e=>{
   if(act==='br-fold'){AB_BR.open[a.dataset.k]=!AB_BR.open[a.dataset.k];abBrowse();return}
   if(act==='br-unfold'){if(a.dataset.k==='no')AB_BR.poor=true;else AB_BR.unk=true;abBrowse();return}
   if(act==='br-lowshow'){AB_BR.low=true;AB_BR.n=60;AB_BR.pos=null;brSave();abBrowse();return}
+  if(act==='br-hide'||act==='br-show'){AB_BR.hide[a.dataset.k]=act==='br-hide';brHideSave();abBrowse();return}
   if(act==='br-wclear'){BR_WISH.forEach(k=>{AB_BR.f.sets[k]=[]});AB_BR.f.edib=0;AB_BR.n=60;AB_BR.pos=null;brSave();abBrowse();return}
   if(act==='br-sheet'){AB_BR.sheet=true;abBrowse();setTimeout(()=>{const b=document.querySelector('.ab-brsheet .ab-sheethead button');if(b)b.focus()},30);return}
   if(act==='br-sheet-close'){AB_BR.sheet=false;abBrowse();return}
