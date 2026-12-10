@@ -75,7 +75,7 @@ function brSiteFrom(src,place){
 }
 // Every place (bed, zone, row, block) of every garden I am in.
 function brPlaces(){const out=[];abGardens().forEach(g=>(g.places||[]).forEach(pl=>out.push({g,pl})));return out}
-function brSpot(){const v=AB_BR.site.vals;return {sun:v.sun||'',moist5:v.moist5?Number(v.moist5):0,soil:v.soil||'',ph:v.ph||'',low:v.low!=null&&v.low!==''?Number(v.low):null,gdd:v.gdd!=null&&v.gdd!==''?Number(v.gdd):null,kind:brKind()}}
+function brSpot(){const v=AB_BR.site.vals;return {sun:v.sun||'',moist5:v.moist5?Number(v.moist5):0,soil:v.soil||'',ph:v.ph||'',low:v.low!=null&&v.low!==''?Number(v.low):null,gdd:v.gdd!=null&&v.gdd!==''?Number(v.gdd):null,szone:v.zone||'',kind:brKind()}}
 // The kind of the chosen place (a greenhouse gives the long hot summer a sheet may ask for).
 function brKind(){const S=AB_BR.site;if(S.src!=='place')return '';const h=brPlaces().find(x=>x.pl.id===S.place);return h?abKind(h.pl.kind):''}
 // The garden used as "Site values from": the one chosen in Browse, else the primary garden.

@@ -57,6 +57,14 @@ function abRef(x,cv){
   return null;
 }
 
+// 2.16.6: the highest Swedish zone a species (or the cultivar, when it has its own record) survived in (v23).
+function abZoneEv(sid,cv){
+  const R=EVZ?(EVZ.get(sid)||[]):[];if(!R.length)return null;
+  const own=cv?R.filter(r=>cvKey(r.cultivar)===cvKey(cv)):[],use=own.length?own:R;
+  const z=Math.max.apply(null,use.map(r=>Number(r.z_survived)||0));if(!z)return null;
+  return {z,gardens:use.filter(r=>Number(r.z_survived)===z).reduce((a,r)=>a+(Number(r.gardens)||0),0)};
+}
+
 /* ---------- the spot: a garden, one place, or a described spot ---------- */
 /* 2.16.0 (Ruben 6 Dec): the garden has its own values typed by hand (p.man: sun, moist5, soil, ph, low) next to the
    values looked up online (p.site); a place may have its own lowest winter temperature (pl.tmin, e.g. a sheltered
@@ -84,13 +92,26 @@ function abNeighbours(gdd){
 /* ---------- fit: five factors, the worst one decides ---------- */
 const AB_LIGHT=['sun','part','shade'],abSunK=s=>s==='full'?'sun':s;
 function abFit(x,spot,cv){
-  const m=(x&&x.m)||{},T=m.tol||[],f={},why={};spot=spot||{};
-  // Winter
-  const ref=abRef(x,cv);
-  if(spot.low!=null&&ref){const d=spot.low-ref.t;f.cold=d>=0?'ok':d>=-3?'edge':'no';
-    why.cold=f.cold==='ok'?(ref.kind==='zone'?tr('within its hardiness zone','inom härdighetszonen','binnen de winterhardheidszone'):tr('as cold as growers’ plants survived','lika kallt som odlares plantor klarat','zo koud als kwekers’ planten overleefden'))
-      :(ref.kind==='zone'?tr('colder than its zone','kallare än zonen','kouder dan de zone'):tr('colder than any survivor','kallare än någon överlevare','kouder dan elke overlever'))+' ('+fmtC(spot.low)+' / '+fmtC(ref.t)+')'+(f.cold==='edge'?', '+tr('a test planting','en testplantering','een testaanplant'):'')}
-  else if(spot.szone&&m.szone){const z=Number(String(spot.szone).match(/\d/)||0),mz=zoneMax(m.szone);if(z&&mz){f.cold=mz>=z?'ok':mz>=z-1?'edge':'no';why.cold=tr('Swedish zone ','Växtzon ','Zweedse zone ')+mz+' / '+z}}
+  const m=(x&&x.m)||{},T=m.tol||[],f={},why={};spot=spot||{};let fby='';
+  // Winter (2.16.6, Ruben 10 Dec): proven records first (the coldest low survived, and the highest Swedish zone
+  // survived in), then the sheet's Swedish zone, then its USDA or RHS zone. A proven record is no guarantee of the
+  // limit (the plant may never have been tested colder), so when it does not reach the site but the sheet's Swedish
+  // zone covers the site's zone, the winter still fits, with a note.
+  const ref=abRef(x,cv),hz=hardOf(m),zs=Number(String(spot.szone||'').match(/[1-8]/)||0),mz=zoneMax(m.szone),pz=abZoneEv(x.sid,cv);
+  const lv=d=>d>=0?'ok':d>=-1?'edge':'no',tv=d=>d>=0?'ok':d>=-3?'edge':'no',best=(a,b)=>!a?b:!b?a:['ok','edge','no'].indexOf(a)<=['ok','edge','no'].indexOf(b)?a:b;
+  const pt=spot.low!=null&&ref&&ref.kind!=='zone'?tv(spot.low-ref.t):null,pzv=zs&&pz?lv(pz.z-zs):null,proven=best(pt,pzv);
+  const se=zs&&mz?lv(mz-zs):null,us=spot.low!=null&&hz&&!hz.open?tv(spot.low-hz.t):null;
+  const seTxt=()=>tr('Swedish zone ','Växtzon ','Zweedse zone ')+mz+' / '+zs;
+  const tOk=tr('as cold as growers’ plants survived','lika kallt som odlares plantor klarat','zo koud als kwekers’ planten overleefden'),
+    tNo=()=>tr('colder than any survivor','kallare än någon överlevare','kouder dan elke overlever')+' ('+fmtC(spot.low)+' / '+fmtC(ref.t)+')',
+    zOk=()=>tr('survived in gardens in zone ','överlevt i trädgårdar i zon ','overleefd in tuinen in zone ')+pz.z,
+    zNo=()=>tr('survived only up to zone ','överlevt bara upp till zon ','alleen overleefd tot zone ')+pz.z+' / '+zs;
+  const pTxt=()=>pt==='ok'?tOk:pzv==='ok'?zOk():pt?tNo():zNo();
+  if(proven==='ok'){f.cold='ok';fby='proven';why.cold=pTxt()}
+  else if(proven&&se==='ok'){f.cold='ok';fby='se';why.cold=seTxt()+' · '+tr('colder than any recorded survivor, a record is no proof of the limit','kallare än någon noterad överlevare, en notering visar inte gränsen','kouder dan elke genoteerde overlever, een notitie bewijst de grens niet')}
+  else if(proven){f.cold=proven;fby='proven';why.cold=pTxt()+(proven==='edge'?', '+tr('a test planting','en testplantering','een testaanplant'):'')}
+  else if(se){f.cold=se;fby='se';why.cold=seTxt()+(se==='edge'?', '+tr('a test planting','en testplantering','een testaanplant'):'')}
+  else if(us){f.cold=us;fby='zone';why.cold=(us==='ok'?tr('within its hardiness zone','inom härdighetszonen','binnen de winterhardheidszone'):tr('colder than its zone','kallare än zonen','kouder dan de zone')+' ('+fmtC(spot.low)+' / '+fmtC(hz.t)+')')+(us==='edge'?', '+tr('a test planting','en testplantering','een testaanplant'):'')}
   if(!f.cold){f.cold='unknown';why.cold=spot.low==null?tr('the winter low of the site is unknown','platsens vinterlägsta är okänd','het winterminimum van de plek is onbekend'):tr('no hardiness data','inga härdighetsuppgifter','geen winterhardheidsgegevens')}
   // Summer: only from growers' summer records at sites with a similar heat sum (±10 %), from 3 gardens
   const nb=spot.gdd?abNeighbours(spot.gdd):null,r=nb&&nb.get(x.sid);
@@ -118,7 +139,7 @@ function abFit(x,spot,cv){
   else{f.soil=ts===false||tp===false?'edge':'ok';why.soil=f.soil==='ok'?tr('soil suits it','jorden passar','de grond past'):(ts===false?tr('soil type outside its range','jordarten utanför dess spann','grondsoort buiten zijn bereik'):tr('pH outside its range','pH utanför dess spann','pH buiten zijn bereik'))+' · '+tr('soil can be improved','jord kan förbättras','grond kan verbeterd worden')}
   const vals=['cold','heat','light','moist','soil'].map(k=>f[k]),overall=vals.indexOf('no')>=0?'no':vals.indexOf('edge')>=0?'edge':vals.indexOf('ok')<0?'unknown':'fits';
   const order=['no','edge'],worst=['cold','heat','light','moist','soil'].find(k=>f[k]===(overall==='no'?'no':'edge'));
-  return {f,why,overall,ref,worst,known:vals.filter(x=>x!=='unknown').length};
+  return {f,why,overall,ref,worst,known:vals.filter(x=>x!=='unknown').length,coldBy:fby};
 }
 const AB_FITLAB={fits:['forest','Fits','Passar','Past'],edge:['amber','Partly fits','Passar delvis','Past deels'],no:['lingon','Poor fit','Passar dåligt','Past slecht'],unknown:['neutral','Not enough data','För lite data','Te weinig gegevens']};
 const AB_FAC=[['cold','Winter','Vinter','Winter','snow'],['heat','Summer','Sommar','Zomer','thermo'],['light','Light','Ljus','Licht','light:sun'],['moist','Moisture','Fukt','Vocht','moist:3'],['soil','Soil','Jord','Grond','layer:ground']];

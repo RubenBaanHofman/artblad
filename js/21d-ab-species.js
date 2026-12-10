@@ -41,7 +41,8 @@ function abWigHTML(p){
   const verdict=o==='fits'?(n>=3?tr('Very likely to grow here','Växer med stor sannolikhet här','Groeit hier zeer waarschijnlijk'):tr('Fits on paper','Passar på papperet','Past op papier')):o==='edge'?tr('Partly fits: a limit test','Passar delvis: ett gränstest','Past deels: een grenstest'):o==='no'?tr('Poor fit: a strong warning, not a ban','Passar dåligt: en stark varning, inget förbud','Past slecht: een sterke waarschuwing, geen verbod'):tr('Not enough data to judge','För lite data för att bedöma','Te weinig gegevens om te oordelen');
   const ref=fit.ref,rows=[
     [tr('Your site','Din plats','Jouw locatie'),sp.low!=null?fmtC(sp.low)+' '+(sp.lowSrc==='station'?tr('(station)','(station)','(station)'):sp.lowSrc==='own'?tr('(your own)','(egen)','(eigen)'):''):tr('unknown','okänt','onbekend')],
-    [tr('The species','Arten','De soort'),ref?(ref.kind==='zone'?tr('hardy to ','härdig till ','winterhard tot ')+fmtC(ref.t)+(ref.label?' ('+ref.label+')':''):tr('survived ','klarat ','overleefde ')+fmtC(ref.t)+' · '+abGrowers(ref.gardens)):tr('no hardiness data','inga härdighetsuppgifter','geen gegevens')]];
+    [tr('The species','Arten','De soort'),abHardParts(x,cv,ref)||tr('no hardiness data','inga härdighetsuppgifter','geen gegevens')]];
+  {const z=String(sp.szone||'').match(/[1-8]/);if(z)rows[0][1]+=' · '+tr('zone ','zon ','zone ')+z[0]}
   if(sp.gdd!=null)rows.push([tr('Summer heat here','Sommarvärme här','Zomerwarmte hier'),Math.round(sp.gdd)+' °C·d']);
   return '<section class="ab-wig'+(lvl==='early'?' ab-wig-early':'')+'"><div class="ab-wig-head"><p class="ab-label">'+esc(tr('Will it grow here?','Växer den här?','Groeit hij hier?'))+'</p><span class="ab-row-meta">'+esc(tr('at ','vid ','bij ')+pjName(g.id))+'</span></div>'+
     '<p class="ab-wig-verdict">'+esc(verdict)+'</p>'+rows.map(r=>'<div class="ab-wig-row"><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></div>').join('')+
@@ -115,3 +116,14 @@ document.addEventListener('click',e=>{
 const abUPH0=updatePlHist;updatePlHist=function(){abUPH0.apply(this,arguments);if(abNew())abPlantExtras()};
 const abUSh0=updateSheet;updateSheet=function(){abUSh0.apply(this,arguments);if(abNew())abSheetExtras()};
 const abUPj0=updateProjects;updateProjects=function(){abUPj0.apply(this,arguments);if(abNew())abGset()};
+
+// 2.16.6: what the winter check weighs, in its order: proven records (temperature, Swedish zone), the sheet's Swedish
+// zone, then its USDA or RHS zone.
+function abHardParts(x,cv,ref){
+  const m=x.m||{},pz=abZoneEv(x.sid,cv),h=hardOf(m),mz=zoneMax(m.szone),P=[];
+  if(ref&&ref.kind!=='zone')P.push(tr('survived ','klarat ','overleefde ')+fmtC(ref.t)+' · '+abGrowers(ref.gardens));
+  if(pz)P.push(tr('survived in zone ','klarat zon ','overleefde in zone ')+pz.z+' · '+abGrowers(pz.gardens));
+  if(mz)P.push(tr('Swedish zone ','växtzon ','Zweedse zone ')+mz);
+  if(h&&!h.open)P.push(tr('hardy to ','härdig till ','winterhard tot ')+fmtC(h.t)+' ('+h.label+')');
+  return P.join(' · ');
+}
