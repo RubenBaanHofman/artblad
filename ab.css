@@ -566,3 +566,43 @@ html[data-ui="new"] .ab-formbar .btn{min-height:var(--ab-touch,48px)}
 .ab-phead .ab-ptitle{margin-bottom:4px}
 .ab-phide{min-height:32px;padding:0 10px;font-size:13px;flex:none}
 .ab-pshows{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0 0 var(--space-3)}
+/* 2.17.1: supplier facts review (admin), ported from Artie's standalone page; tokens only */
+#v-facts .fr-bar{display:flex;flex-wrap:wrap;gap:var(--space-2,8px);align-items:center;margin:0 0 var(--space-3,12px)}
+#v-facts .fr-offb{background:var(--amber-soft,#F8E7CF);color:var(--amber,#8A4A08);border-radius:var(--radius-s,6px);padding:4px 10px;font-size:13px;font-weight:600}
+#v-facts .fr-main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:var(--space-4,16px);align-items:start}
+@media (max-width:800px){#v-facts .fr-main{grid-template-columns:1fr}}
+#v-facts .fr-aside{background:var(--surface,#fff);border:1px solid var(--line);border-radius:var(--radius-m,10px);padding:var(--space-3,12px);position:sticky;top:8px;max-height:calc(100vh - 20px);overflow:auto}
+#v-facts label{display:block;font-size:13px;color:var(--ink-muted,var(--muted));margin:8px 0 2px}
+#v-facts .fr-aside select,#v-facts .fr-aside input{width:100%}
+#v-facts .fr-cnt{font-size:13px;color:var(--ink-muted,var(--muted));margin:6px 0}
+#v-facts .fr-spl{list-style:none;margin:8px 0 0;padding:0}
+#v-facts .fr-spl li button{width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:var(--radius-s,6px);display:flex;justify-content:space-between;gap:8px;color:var(--ink);font:inherit;cursor:pointer}
+#v-facts .fr-spl li button:hover{background:var(--surface-sunk,var(--soft))}
+#v-facts .fr-spl li button.fr-on{background:var(--forest-soft,var(--soft));font-weight:600}
+#v-facts .fr-spl i{font-style:normal;color:var(--ink-muted,var(--muted));font-size:12px;white-space:nowrap}
+#v-facts .fr-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:italic}
+#v-facts .fr-group{margin:0 0 18px}
+#v-facts .fr-group h3{margin:0 0 8px;font-size:15px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#v-facts .fr-row{background:var(--surface,#fff);border:1px solid var(--line);border-left:5px solid var(--amber);border-radius:var(--radius-s,8px);padding:12px 14px;margin:0 0 10px}
+#v-facts .fr-row.fr-approved{border-left-color:var(--forest)}#v-facts .fr-row.fr-rejected{border-left-color:var(--line-strong,var(--line));opacity:.85}
+#v-facts .fr-row h4{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#v-facts .fr-badge{font-size:12px;font-weight:500;padding:1px 8px;border-radius:var(--radius-pill,999px);background:var(--surface-sunk,var(--soft));color:var(--ink)}
+#v-facts .fr-badge.fr-pending{background:var(--amber-soft);color:var(--amber)}#v-facts .fr-badge.fr-approved{background:var(--forest-soft);color:var(--forest)}
+#v-facts .fr-badge.fr-flag{background:var(--lingon-soft);color:var(--lingon)}#v-facts .fr-badge.fr-pub{background:var(--sky-soft);color:var(--sky)}
+#v-facts .fr-tbl{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 10px}
+#v-facts .fr-tbl th,#v-facts .fr-tbl td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+#v-facts .fr-tbl th{font-size:12px;color:var(--ink-muted,var(--muted));font-weight:600}
+#v-facts td.fr-unread{color:var(--lingon)}
+#v-facts td small,#v-facts .fr-hint{color:var(--ink-muted,var(--muted));font-size:12px}
+#v-facts .fr-edit{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0}
+#v-facts label.fr-opt{display:inline-flex;gap:5px;align-items:center;margin:0;color:var(--ink);font-size:14px}
+#v-facts .fr-opt>input{width:auto!important;min-height:0}
+#v-facts .fr-edit input[type=number],#v-facts .fr-edit input.fr-zone{width:110px}
+#v-facts .fr-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+#v-facts .fr-acts input.fr-note{flex:1;min-width:160px;width:auto}
+#v-facts .fr-no{color:var(--lingon);border-color:var(--lingon)}
+#v-facts .fr-cv{background:var(--amber-soft);border:1px dashed var(--amber);border-radius:var(--radius-s,6px);padding:8px 10px;margin:8px 0}
+#v-facts .fr-bulk{margin:0 0 14px}
+#v-facts .fr-err{color:var(--lingon);font-size:14px;white-space:pre-wrap}
+#v-facts .fr-empty{color:var(--ink-muted,var(--muted));padding:30px;text-align:center}
+#v-facts a{color:var(--sky)}

@@ -63,7 +63,7 @@ function show(v){
   $$('.view').forEach(x=>{x.hidden=x.id!=='v-'+v});
   document.body.classList.toggle('onadd',v==='add');dockSize();
   $$('#dock [data-dk]').forEach(t=>t.setAttribute('aria-current',t.dataset.dk===(v==='trash'||v==='lists'?'overview':v==='help'||v==='autofill'?'home':v==='planting'||v==='capture'?'plantings':v==='plan'||v==='mplan'?'projects':v)?'page':'false'));
-  $$('.tab').forEach(t=>t.setAttribute('aria-current',t.dataset.v===(['gaps','trash','compare','lists'].indexOf(v)>=0?'overview':v==='help'||v==='autofill'||v==='admin'||v==='join'?'home':v)?'page':'false'));
+  $$('.tab').forEach(t=>t.setAttribute('aria-current',t.dataset.v===(['gaps','trash','compare','lists'].indexOf(v)>=0?'overview':v==='help'||v==='autofill'||v==='admin'||v==='facts'||v==='join'?'home':v)?'page':'false'));
   if(FAMILY&&(v==='me'||v==='join'||(v==='gaps'&&loaded&&!isAdmin()))){location.hash='home';return}
   if(v==='add'&&!formBuilt)buildForm();
   if(v==='add')draftOffer();
@@ -86,6 +86,7 @@ function show(v){
   if(v==='help')updateHelp();
   if(v==='autofill')updateAutofill();
   if(v==='admin')updateAdmin();
+  if(v==='facts')factsOpen();
   if(v==='add'&&document.body.classList.contains('ro')){location.hash='home';return}
   if(['gaps','plantings','lists','projects','planting','capture','plan','mplan'].indexOf(v)>=0&&document.body.classList.contains('ro')&&SESSION){location.hash='join';return}
   if(v==='join')updateJoin();
@@ -100,7 +101,7 @@ function route(){const h=(location.hash||'#home').slice(1);
   if(h==='plan'){show('plan');return}
   if(h==='mplan'){show('mplan');return}
   if(h==='lists')openList='';
- show(['home','overview','add','sheet','gaps','trash','me','compare','calendar','pick','plantings','projects','lists','help','autofill','admin','join','capture'].indexOf(h)>=0?h:'home')}
+ show(['home','overview','add','sheet','gaps','trash','me','compare','calendar','pick','plantings','projects','lists','help','autofill','admin','join','capture','facts'].indexOf(h)>=0?h:'home')}
 function go(v){if(location.hash==='#'+v)show(v);else location.hash=v}
 function refresh(){derive();revCompute();updateAdminBadge();if(!$('#v-admin').hidden)updateAdmin();updateOverview();if(!$('#v-home').hidden)updateHome();if(!$('#v-gaps').hidden)updateGaps();if(!$('#v-me').hidden)updateMe();if(!$('#v-compare').hidden)updateCompare();if(!$('#v-calendar').hidden)updateCalendar();if(!$('#v-pick').hidden)updatePick();if(!$('#v-plantings').hidden)updatePlantings();if(!$('#v-projects').hidden)updateProjects();if(!$('#v-planting').hidden)updatePlHist();if(!$('#v-plan').hidden)updatePlan();if(!$('#v-mplan').hidden)updateMPlan();if(!$('#v-lists').hidden)updateLists();if(!$('#v-help').hidden)updateHelp();updateTrash();if(!$('#v-sheet').hidden)updateSheet();
   $('#spNames').innerHTML=species.map(s=>'<option value="'+esc(s.latin)+'"></option>').join('');updateHint();if(typeof abRefresh==='function')abRefresh()}

@@ -37,6 +37,7 @@ Until 2.4.7 all logic was one file, `app.js`. Since 2.5.0 the same code is split
 | `12-review-live.js` | Install on home screen; section marks, dismissed problems, live updates for admins | 142 |
 | `13-svc-zones-soil.js` | SERVICE: Swedish zones and winter temperatures; soil permeability (SGU open data) | 63 |
 | `14-review.js` | Verified marks, review flags, admin dashboard, service check, unused photo files | 177 |
+| `14b-facts-review.js` | Supplier facts review (admin): Artie's staged shop facts, decide, bulk, offline file mode | 330 |
 | `15-exports.js` | Exports, picture-slot icons, completeness and gaps, links, near matches, renames, plant sources | 209 |
 | `16-autofill.js` | Auto-fill requests (Artie) and my contributions | 146 |
 | `17-planning.js` | Planning: compare (table), calendar, pick a plant, hardiness scale | 339 |
