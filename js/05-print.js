@@ -3,6 +3,7 @@
 'use strict';
 /* ---------- printable A5 sheet ---------- */
 const SHEET_CSS=`
+.sheet .cg.cvi .c.on i,.sheet .cg.cvi .c.on .t{opacity:.5}.sheet .cg .cvs{font-size:7pt;color:#777;align-self:center}.sheet u.cvi{color:#777}
 .sheet{--col:#2f5d3a;box-sizing:border-box;width:210mm;height:148mm;padding:4mm 5mm 3.5mm;background:#fff;color:#1a1a1a;font:5.6pt/1.15 Helvetica,Arial,sans-serif;display:grid;grid-template-rows:5.4mm 15mm 40mm 21mm 1fr 9.5mm;gap:1.1mm;overflow:hidden;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sheet *{box-sizing:border-box}.sheet.herb{--col:#a85a0c}
 .sheet .band{background:var(--col);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 2mm;font-weight:700;font-size:7pt;border-radius:.6mm}

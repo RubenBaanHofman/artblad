@@ -97,6 +97,14 @@ function derive(){
       const po=p.obs.find(o=>o.photo);p.cover=own.m.photo||(po&&po.photo)||null;
       return p;
     }).sort((a,b)=>a.cv.localeCompare(b.cv,'sv'));
+    // 2.17.3 (Ruben): a field the species leaves empty takes its cultivars' value when every cultivar that has a value
+    // agrees (one cultivar is enough). Counts everywhere (fit, filters, completeness, print); shown greyed with * .
+    // Cultivars do not inherit these (their m was built above from the species' own values).
+    s.fromCv={};
+    if(s.cvs.length){const ks=new Set();s.cvs.forEach(c=>Object.keys(c.own).forEach(k=>ks.add(k)));
+      ks.forEach(k=>{if(CV_SKIP[k]||k==='sources'||SPECIES_ONLY.indexOf(k)>=0||!DEF[k]||!isEmpty(s.m[k]))return;
+        const has=s.cvs.filter(c=>!isEmpty(c.own[k]));if(!has.length||!has.every(c=>sameVal(c.own[k],has[0].own[k])))return;
+        s.m[k]=Array.isArray(has[0].own[k])?has[0].own[k].slice():has[0].own[k];s.fromCv[k]=has.map(c=>c.cv)})}
     const po=s.obs.find(o=>!o.cultivar&&o.photo)||s.obs.find(o=>o.photo);
     s.cover=s.m.photo||(po&&po.photo)||(s.cvs.find(c=>c.cover)||{}).cover||null;
     s.cvs.forEach(c=>{if(!c.cover)c.cover=s.cover});

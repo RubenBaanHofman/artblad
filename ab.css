@@ -634,3 +634,5 @@ html[data-ui="new"] .ab-formbar .btn{min-height:var(--ab-touch,48px)}
   #v-facts .fr-edit{gap:10px 14px}
   #v-facts label.fr-opt{min-height:36px}
 }
+/* 2.17.3: species values taken from the cultivars */
+.card .cvstar{color:var(--ink-muted,var(--muted));font-weight:600;margin-left:2px;cursor:help}

@@ -87,10 +87,12 @@ function sheetFor(s,lang,src){return state.layout==='form'?sheetFront(s,lang,src
 const wantBack=s=>state.withLog&&(state.layout==='form'||s.obs.length>0);
 
 function sheetFront(s,lang,src){
+  // 2.17.3: values taken from the cultivars (s.fromCv) print greyed with *.
+  const fcv=s.isCv?{}:(s.fromCv||{}),st=k=>fcv[k]?' *':'';
   const m=s.m,w=s.form==='w',L=(en,sv)=>lang==='en'?esc(en):lang==='sv'?esc(sv):lang==='nl'?esc(nl(en)):esc(en)+'<s>'+esc(sv)+'</s>';
   const sel=(k,o)=>{const v=m[k];return Array.isArray(v)?v.indexOf(o.k)>=0:v===o.k};
   const C=(o,on)=>'<span class="c'+(on?' on':'')+'"><i></i><span class="t">'+L(o.en,o.sv)+'</span></span>';
-  const G=(k,opts,n)=>'<div class="cg" style="--n:'+n+'">'+opts.map(o=>C(o,sel(k,o))).join('')+'</div>';
+  const G=(k,opts,n)=>'<div class="cg'+(fcv[k]?' cvi':'')+'" style="--n:'+n+'">'+opts.map(o=>C(o,sel(k,o))).join('')+(fcv[k]?'<span class="cvs">*</span>':'')+'</div>';
   const F=(en,sv,val,unit,wt,cls)=>'<div class="fl'+(cls?' '+cls:'')+'" style="--w:'+(wt||1)+'"><u>'+L(en,sv)+'</u><b>'+esc(val==null?'':val)+'</b>'+(unit?'<u>'+unit+'</u>':'')+'</div>';
   const LR=(en,sv,inner)=>'<div class="lr"><u>'+L(en,sv)+'</u>'+inner+'</div>';
   const H=(en,sv)=>'<h4>'+esc((lang==='nl'?nl(en):en).toUpperCase())+(lang==='en'||lang==='nl'?'':'<s>'+esc(sv)+'</s>')+'</h4>';
@@ -98,29 +100,29 @@ function sheetFront(s,lang,src){
   const types=w?TYPES_W:TYPES_H, ent=s.entries.length;
   const pic=s.cover&&src(s.cover)?'<img src="'+src(s.cover)+'" alt="">':'Photo<br>Foto';
   const dd=(n,max)=>{let h='';for(let i=1;i<=max;i++)h+='<i'+(i<=n?' class="on"':'')+'></i>';return '<span class="dd">'+h+'</span>'};
-  const mo=k=>'<u>'+L(CAL_LAB[k][s.form][0],CAL_LAB[k][s.form][1])+'</u>'+MONTHS.map((_,i)=>'<span class="mo'+((m[k]||[]).indexOf(i+1)>=0?' on':'')+'"></span>').join('');
+  const mo=k=>'<u'+(fcv[k]?' class="cvi"':'')+'>'+L(CAL_LAB[k][s.form][0],CAL_LAB[k][s.form][1])+st(k)+'</u>'+MONTHS.map((_,i)=>'<span class="mo'+((m[k]||[]).indexOf(i+1)>=0?' on':'')+'"></span>').join('');
   const ocr=SEC[1].f;
   const b1='<div class="bx">'+H('1 Origin & native form','Ursprung')+
     LR('Region','Region',G('region',REGIONS,3))+LR('Succession','Succession',G('succession',SUCC,3))+
-    F('Native habitat','Miljö',m.habitat)+'<div class="two">'+F('Native H','Höjd',fmtLen(m.nativeH))+F('Native W','Bredd',fmtLen(m.nativeW))+'</div>'+F('Range / notes','Utbredning',m.range)+'</div>';
+    F('Native habitat','Miljö',(m.habitat==null?m.habitat:m.habitat+st('habitat')))+'<div class="two">'+F('Native H','Höjd',(fmtLen(m.nativeH)+st('nativeH')))+F('Native W','Bredd',(fmtLen(m.nativeW)+st('nativeW')))+'</div>'+F('Range / notes','Utbredning',(m.range==null?m.range:m.range+st('range')))+'</div>';
   const b2='<div class="bx">'+H('2 Size & form','Storlek & form')+
     G(w?'crown':'habit',w?CROWN:HABIT,w?3:4)+
-    '<div class="two">'+F('Height','Höjd',fmtLen(m.height))+F('Spread','Bredd',fmtLen(m.spread))+(w?'':F('Spacing','Avstånd',fmtLen(m.spacing)))+'</div>'+
+    '<div class="two">'+F('Height','Höjd',(fmtLen(m.height)+st('height')))+F('Spread','Bredd',(fmtLen(m.spread)+st('spread')))+(w?'':F('Spacing','Avstånd',(fmtLen(m.spacing)+st('spacing'))))+'</div>'+
     LR('Roots','Rötter',G('roots',w?ROOTS_W:ROOTS_H,4))+
     (w?LR('Foliage','Lövverk',G('leaf',LEAF,3)):LR('Dormant','Vilar',G('dormant',DORM,3)))+
-    '<div class="two">'+F('Lifespan','Livslängd',m.lifespan,'yr')+(w?F('First yield','Första skörd',m.firstYield,'yr'):F('Sow→harvest','Sådd→skörd',m.sowHarvest,'d'))+'</div>'+F('Main product','Produkt',m.product)+'</div>';
+    '<div class="two">'+F('Lifespan','Livslängd',(m.lifespan==null?m.lifespan:m.lifespan+st('lifespan')),'yr')+(w?F('First yield','Första skörd',(m.firstYield==null?m.firstYield:m.firstYield+st('firstYield')),'yr'):F('Sow→harvest','Sådd→skörd',(m.sowHarvest==null?m.sowHarvest:m.sowHarvest+st('sowHarvest')),'d'))+'</div>'+F('Main product','Produkt',(m.product==null?m.product:m.product+st('product')))+'</div>';
   const moist='<div class="cg" style="--n:5">'+[1,2,3,4,5].map(n=>'<span class="c'+(m.moist===n?' on':'')+'"><i></i><span class="t">'+(n===1?L('dry','torr'):n===5?L('wet','blöt'):n)+'</span></span>').join('')+'</div>';
   const b3='<div class="bx">'+H('3 Site & tolerance','Plats')+
     LR('Light','Ljus',G('light',LIGHT,3))+LR('Moisture','Fukt',moist)+LR('Soil','Jord',G('soil',SOIL,4))+LR('pH','pH',G('ph',PH,3))+LR('Tolerates','Tål',G('tol',TOL,3))+
-    '<div class="two">'+F('USDA','USDA',m.usda)+F('SE zone','Zon',m.szone)+F('RHS','RHS',m.rhs)+'</div></div>';
+    '<div class="two">'+F('USDA','USDA',(m.usda==null?m.usda:m.usda+st('usda')))+F('SE zone','Zon',(m.szone==null?m.szone:m.szone+st('szone')))+F('RHS','RHS',(m.rhs==null?m.rhs:m.rhs+st('rhs')))+'</div></div>';
   const calL='<div class="mt"><span></span>'+MONTHS.map(x=>'<span class="mh">'+x+'</span>').join('')+['cal1','cal2','cal3','cal4'].map(mo).join('')+'</div>';
   const calR='<div style="display:flex;flex-direction:column;gap:.7mm;min-width:0">'+LR('Propagate','Förökning',G('prop',w?PROP_W:PROP_H,3))+
     (w?LR('Pollination','Pollinering',G('poll',POLL,3)):LR('Sowing','Sådd',G('sowing',SOWING,4)))+
-    '<div class="two">'+LR('Effort','Insats',G('effort',EFFORT,3))+LR('Establish','Etablering',G('estab',ESTAB,2))+'</div>'+F('Watch-outs','Att se upp med',m.watch)+'</div>';
+    '<div class="two">'+LR('Effort','Insats',G('effort',EFFORT,3))+LR('Establish','Etablering',G('estab',ESTAB,2))+'</div>'+F('Watch-outs','Att se upp med',(m.watch==null?m.watch:m.watch+st('watch')))+'</div>';
   const b4='<div class="bx">'+H('4 Calendar & propagation','Kalender & förökning')+'<div class="calbx">'+calL+calR+'</div></div>';
   const b5='<div class="bx">'+H('5 Uses','Användning')+G('uses',w?USES_W:USES_H,3)+LR('Edibility','Ätlighet','<span class="c'+(m.edibility===0?' on':'')+'"><i></i><span class="t">'+L('No','Nej')+'</span></span>'+dd(m.edibility||0,5))+LR('Yield','Skörd',G('yield',YIELD,3))+F('Edible part / notes','Ätlig del',m.edible)+'</div>';
-  const b6='<div class="bx">'+H('6 Ecosystem functions','Ekosystemfunktioner')+G('eco',w?ECO_W:ECO_H,2)+F('Notes','Anteckningar',m.ecoNotes)+'</div>';
-  const b7='<div class="bx">'+H('7 Placement','Placering')+LR('Layer','Skikt',G('layer',LAYER,2))+LR('Role','Roll',G('role',ROLE,2))+LR('Structure','Struktur',G('struct',STRUCT,2))+F('Good with','Passar med',m.goodWith)+F('Avoid near','Undvik nära',m.avoid)+'</div>';
+  const b6='<div class="bx">'+H('6 Ecosystem functions','Ekosystemfunktioner')+G('eco',w?ECO_W:ECO_H,2)+F('Notes','Anteckningar',(m.ecoNotes==null?m.ecoNotes:m.ecoNotes+st('ecoNotes')))+'</div>';
+  const b7='<div class="bx">'+H('7 Placement','Placering')+LR('Layer','Skikt',G('layer',LAYER,2))+LR('Role','Roll',G('role',ROLE,2))+LR('Structure','Struktur',G('struct',STRUCT,2))+F('Good with','Passar med',(m.goodWith==null?m.goodWith:m.goodWith+st('goodWith')))+F('Avoid near','Undvik nära',(m.avoid==null?m.avoid:m.avoid+st('avoid')))+'</div>';
   const ft='<div class="bx ft"><div class="r"><span class="lr"><u>'+L('Use it?','Använda?')+'</u>'+dd(m.verdict||0,5)+'</span>'+
     '<span class="lr" style="flex:1"><u>'+L('Invasive risk (SE)','Invasionsrisk')+'</u>'+G('invasive',INV,3)+'</span><div style="flex:1">'+F('Updated','Uppdaterad',s.updatedDate)+'</div></div>'+
     '<div class="r"><span class="lr" style="flex:1.4"><u>'+L('Cautions','Varningar')+'</u>'+G('caut',CAUT,5)+'</span><div style="flex:1">'+F('Sources','Källor',m.sources)+'</div></div></div>';
