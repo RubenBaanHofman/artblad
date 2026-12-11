@@ -163,6 +163,10 @@ document.addEventListener('click',async e=>{
   if(recClick(act,a)||gpClick(act,a)||mpClick(act,a))return;
   if(act==='goto-add')openAdd({});
   else if(act==='artie-req')artieRequest([a.dataset.latin],a);
+  // 2.17.0: an admin picks the other value where outside sources differ, or undoes that choice.
+  else if(act==='src-pick'||act==='src-unpick'){const sp=byRef(a.dataset.ref);if(!sp)return;
+    const c=act==='src-pick'?(sp.sconf||[])[Number(a.dataset.i)]:null;if(act==='src-pick'&&!c)return;
+    a.disabled=true;srcPick(sp,c?c.k:a.dataset.k,c?c.by:null,c?c.v:null).then(()=>toast(tr('Saved','Sparat','Opgeslagen'))).catch(e=>{a.disabled=false;toast(errMsg(e),'err')})}
   else if(act==='af-send')artieRequest(String($('#afNames').value||'').split(/\n/),a);
   else if(act==='af-download')afDownload();
   else if(act==='pl-winter'){const b=(a.closest('.view')||document).querySelector('[data-plw="'+a.dataset.id+'"]');if(b){b.hidden=!b.hidden;if(!b.hidden)b.querySelector('.plw-t').focus()}}

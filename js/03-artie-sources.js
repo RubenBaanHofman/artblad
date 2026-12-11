@@ -12,10 +12,19 @@ const SRC={
   ellenberg:{en:'Ellenberg values (Tichý et al. 2023)',short:'Ellenberg',url:'https://doi.org/10.5281/zenodo.7427088'},
   grin:{en:'GRIN Taxonomy',short:'GRIN',url:'https://npgsweb.ars-grin.gov/gringlobal/taxon/taxonomysearch'},
   'slu-risk':{en:'SLU Artdatabanken risk list',short:'SLU',url:'https://doi.org/10.15468/apnp2q'},
-  'eu-ias':{en:'EU invasive species list',short:'EU list',url:'https://doi.org/10.15468/7sk8se'}
+  'eu-ias':{en:'EU invasive species list',short:'EU list',url:'https://doi.org/10.15468/7sk8se'},
+  // 2.17.0: facts from supplier websites, approved one by one by an admin before Artie writes them (src.rights 'private-only').
+  // PUBLIC-REVIEW: supplier values are private-only (register R2, R10); never copy entries with by 'suppliers' or 'pick' to a public site or database.
+  suppliers:{en:'Supplier websites (admin-checked)',short:'Suppliers',url:''},
+  // 2.17.0: an admin's choice between two outside sources that differ (entry id "pick-<sid>" or "pick-<sid>--<cultivar key>").
+  pick:{en:'Admin choice between sources',short:'Admin choice',url:''}
 };
 // Later in this list wins when two sources give a different single value (people always win over all of them).
-const SRC_ORDER=['rules','gbif','wikidata','usda','ellenberg','wcvp','grin','slu-risk','eu-ias'];
+// 2.17.0 (Ruben): supplier values come first, so the automatic sources win and suppliers only fill gaps; a difference is
+// listed, and an admin can pick the other value ('pick', last, so it wins over every source; people still win over it).
+const SRC_ORDER=['suppliers','rules','gbif','wikidata','usda','ellenberg','wcvp','grin','slu-risk','eu-ias','pick'];
+// Sources that do not count as "already filled in by Artie" (the request button stays).
+const SRC_NOFILL=['suppliers','pick'];
 const srcRank=b=>{const i=SRC_ORDER.indexOf(b);return i<0?SRC_ORDER.length:i};
 const srcName=b=>(SRC[b]&&SRC[b].en)||String(b||'');
 const srcShort=b=>(SRC[b]&&(SRC[b].short||SRC[b].en))||String(b||'');
@@ -38,8 +47,11 @@ function addSources(base,ents,keep){
   return{m,from,diff};
 }
 const labOf=(d,f,v)=>{if(!d||!d.o)return String(v);const all=Array.isArray(d.o)?d.o:[].concat(...Object.values(d.o));const o=optsOf(d,f).find(x=>x.k===v)||all.find(x=>x.k===v);return o?trs(o.en,o.sv):String(v)};
-const srcPill=e=>{const u=safeUrl((e.src&&e.src.url)||(SRC[e.by]||{}).url);return '<span class="pill srcp" title="'+esc(tr('Filled in automatically by Artie (bot). People’s entries always take priority.','Ifyllt automatiskt av Artie (bot). Personers poster går alltid före.','Automatisch ingevuld door Artie (bot). Invoer van mensen gaat altijd voor.'))+'">'+esc(tr('From ','Från ','Uit '))+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(srcName(e.by))+'</a>':esc(srcName(e.by)))+'</span>'};
-const artieBtn=s=>(SB&&CANW&&!s.isCv&&!s.nSrc)?'<p class="artie w-only"><button type="button" class="btn sm" data-act="artie-req" data-sid="'+esc(s.sid)+'" data-latin="'+esc(s.latin)+'">'+esc(tr('Ask Artie (bot) to pre-fill this species','Be Artie (bot) att förifylla arten','Vraag Artie (bot) deze soort vooraf in te vullen'))+'</button></p>':'';
+const srcTitle=b=>b==='suppliers'?tr('Facts from supplier websites, each approved by an admin before Artie (bot) saved them. Other outside sources and people’s entries take priority.','Uppgifter från leverantörers webbplatser, var och en godkänd av en admin innan Artie (bot) sparade dem. Andra externa källor och personers poster går före.','Gegevens van websites van leveranciers, elk goedgekeurd door een beheerder voordat Artie (bot) ze opsloeg. Andere externe bronnen en invoer van mensen gaan voor.')
+  :b==='pick'?tr('An admin chose this value where outside sources differ. People’s entries always take priority.','En admin valde detta värde där externa källor skiljer sig. Personers poster går alltid före.','Een beheerder koos deze waarde waar externe bronnen verschillen. Invoer van mensen gaat altijd voor.')
+  :tr('Filled in automatically by Artie (bot). People’s entries always take priority.','Ifyllt automatiskt av Artie (bot). Personers poster går alltid före.','Automatisch ingevuld door Artie (bot). Invoer van mensen gaat altijd voor.');
+const srcPill=e=>{const u=safeUrl((e.src&&e.src.url)||(SRC[e.by]||{}).url);return '<span class="pill srcp" title="'+esc(srcTitle(e.by))+'">'+esc(tr('From ','Från ','Uit '))+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(srcName(e.by))+'</a>':esc(srcName(e.by)))+'</span>'};
+const artieBtn=s=>(SB&&CANW&&!s.isCv&&!s.nAuto)?'<p class="artie w-only"><button type="button" class="btn sm" data-act="artie-req" data-sid="'+esc(s.sid)+'" data-latin="'+esc(s.latin)+'">'+esc(tr('Ask Artie (bot) to pre-fill this species','Be Artie (bot) att förifylla arten','Vraag Artie (bot) deze soort vooraf in te vullen'))+'</button></p>':'';
 // Split one entry into the part for the species and the part for its cultivar (if any).
 const entCv=e=>cvNorm(e.fields&&e.fields.cultivar);
 const pickFields=(f,keep)=>{const o={};Object.keys(f||{}).forEach(k=>{if(k!=='cultivar'&&keep(k))o[k]=f[k]});return o};
@@ -56,7 +68,10 @@ function derive(){
     const human=s.entries.filter(e=>!isSrcEnt(e)),srcE=s.entries.filter(isSrcEnt);
     const spPart=human.map(e=>entCv(e)?{date:e.date,fields:pickFields(e.fields,k=>SPECIES_ONLY.indexOf(k)>=0)}:{date:e.date,snapshot:e.snapshot,fields:pickFields(e.fields,()=>true)});
     const r=mergeEntries(spPart);s.hm=r.m;s.conf=r.conf;
-    const sx=addSources(r.m,srcE,()=>true);s.m=sx.m;s.srcOf=sx.from;s.sconf=sx.diff;s.nSrc=srcE.length;
+    // 2.17.0: source entries for a cultivar (suppliers write those) belong to the cultivar only, not to the species.
+    const srcSp=srcE.filter(e=>!entCv(e));
+    const sx=addSources(r.m,srcSp,()=>true);s.m=sx.m;s.srcOf=sx.from;s.sconf=sx.diff;s.nSrc=srcE.length;
+    s.nAuto=srcE.filter(e=>SRC_NOFILL.indexOf(e.by)<0).length;
     const last=human.length?human[human.length-1]:s.entries[s.entries.length-1];
     s.latin=last.latin;s.form=s.m.type?formOf(s.m.type):(last.form||'h');
     s.created=Math.min.apply(null,s.entries.map(e=>e.createdAt||0));
@@ -68,11 +83,15 @@ function derive(){
     s.entries.forEach(e=>{const n=entCv(e);if(n)addCv(n,e)});
     s.obs.concat(s.src,s.plantings,(state.comments||[]).filter(c=>c.sid===s.sid)).forEach(o=>{if(o.cultivar)addCv(o.cultivar)});
     s.cvs=[...cv.values()].map(c=>{
-      const own=mergeEntries(c.ents.map(e=>({date:e.date,snapshot:e.snapshot,fields:pickFields(e.fields,k=>SPECIES_ONLY.indexOf(k)<0)})));
+      // People's cultivar entries first; source entries for this cultivar (2.17.0, suppliers) only fill what people left
+      // empty, and come before the species' values.
+      const cvH=c.ents.filter(e=>!isSrcEnt(e)),cvS=c.ents.filter(isSrcEnt);
+      const own0=mergeEntries(cvH.map(e=>({date:e.date,snapshot:e.snapshot,fields:pickFields(e.fields,k=>SPECIES_ONLY.indexOf(k)<0)})));
+      const cx=addSources(own0.m,cvS,k=>SPECIES_ONLY.indexOf(k)<0),own={m:cx.m,conf:own0.conf};
       const mine=x=>cvKey(x.cultivar)===c.ck;
-      const srcOf={};Object.keys(s.srcOf).forEach(k=>{if(isEmpty(own.m[k]))srcOf[k]=s.srcOf[k]});
+      const srcOf={};Object.keys(s.srcOf).forEach(k=>{if(isEmpty(own.m[k]))srcOf[k]=s.srcOf[k]});Object.keys(cx.from).forEach(k=>{srcOf[k]=cx.from[k]});
       const p={sid:s.sid,ck:c.ck,cv:c.cv,ref:s.sid+'--'+c.ck,isCv:true,parent:s,latin:s.latin,form:s.form,no:s.no,ex:s.ex,
-        own:own.m,conf:own.conf,srcOf,sconf:[],m:Object.assign({},s.m,own.m,{cultivar:c.cv}),entries:c.ents,
+        own:own.m,conf:own.conf,srcOf,sconf:cx.diff,m:Object.assign({},s.m,own.m,{cultivar:c.cv}),entries:c.ents,
         obs:s.obs.filter(mine),src:s.src.filter(mine),plantings:s.plantings.filter(mine),created:s.created,updated:s.updated};
       p.updatedDate=c.ents.map(e=>e.date||'').concat(p.obs.map(o=>o.date||'')).sort().pop()||s.updatedDate;
       const po=p.obs.find(o=>o.photo);p.cover=own.m.photo||(po&&po.photo)||null;
@@ -97,3 +116,22 @@ function derive(){
 function byRef(ref){const i=String(ref||'').indexOf('--');if(i<0)return bySid.get(ref)||null;const s=bySid.get(ref.slice(0,i));return s?(s.cvs.find(c=>c.ck===ref.slice(i+2))||null):null}
 function setSel(ref){ref=String(ref||'');const i=ref.indexOf('--');selected=i<0?ref:ref.slice(0,i);selCv=i<0?'':ref.slice(i+2)}
 const cur=()=>{const s=selected&&bySid.get(selected);if(!s)return null;return selCv&&s.cvs.find(c=>c.ck===selCv)||s};
+
+/* ---------- 2.17.0: an admin picks between two outside sources that differ ----------
+   One entry per species or cultivar, id "pick-<sid>" or "pick-<sid>--<cultivar key>", by:'pick', ranked last among the
+   sources (so it wins over them; people still win). It copies the chosen value and remembers where it came from and its
+   rights, so a value taken from a supplier stays private-only. */
+const pickId=s=>'pick-'+(s.isCv?s.ref:s.sid);
+async function srcPick(s,k,by,v){
+  if(!isAdmin())return;
+  const id=pickId(s),old=state.entries.find(e=>e.id===id&&!e.deleted_at),now=Date.now();
+  const f=Object.assign({},old&&old.fields||{}),picks=Object.assign({},old&&old.src&&old.src.picks||{});
+  if(by==null){delete f[k];delete picks[k]}else{f[k]=v;picks[k]={from:by,at:today()}}
+  if(s.isCv)f.cultivar=s.cv;
+  const keys=Object.keys(f).filter(x=>x!=='cultivar');
+  const priv=Object.values(picks).some(p=>p.from==='suppliers');
+  if(!keys.length){if(old)await Data.delEntry(id);return}
+  // PUBLIC-REVIEW: a pick copies the value of the chosen source; from suppliers it stays private-only (register R10).
+  await Data.saveEntry(id,{sid:s.sid,latin:s.latin,date:today(),form:s.form,by:'pick',
+    src:{name:'Admin choice between sources',rights:priv?'private-only':'unknown',picks},fields:f,createdAt:old&&old.createdAt||now,updatedAt:now});
+}
