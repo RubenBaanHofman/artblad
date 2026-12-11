@@ -22,7 +22,10 @@ const FIELDS = {
   sowHarvest:{ label:'Sow to harvest', kind:'num', hint:'days' },
   szone:  { label:'Swedish zone', kind:'text', hint:'a number 0 to 8, or a range such as 1-4', re:/^[0-8](-[0-8])?$/ },
 };
-const S = { rows:[], sel:null, off:null, orig:new Map(), queue:new Map(), loaded:false, busy:false, err:'' };
+const S = { rows:[], sel:null, off:null, orig:new Map(), queue:new Map(), loaded:false, busy:false, err:'', list:[], nolist:false };
+// 2.17.2: narrow screens show the species list OR one species (with a way back); wide screens can hide the list.
+const narrow = () => window.matchMedia('(max-width:800px)').matches;
+const pick = sid => { S.sel = sid; render(); if (sid && narrow()) { const v = document.getElementById('v-facts'); if (v) v.scrollIntoView({ block:'start' }); window.scrollTo(0, 0); } };
 const $ = id => document.getElementById('fr-' + id);
 const h = (tag, attrs, ...kids) => {
   const e = document.createElement(tag);
@@ -128,6 +131,7 @@ function shell() {
     S.off ? h('button', { type:'button', class:'btn sm primary', id:'fr-sv', on:{ click:() => saveF('fact-decisions-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ exportedAt:S.off.exportedAt, savedAt:new Date().toISOString(), items:[...S.queue.values()] })) } }, 'Save decisions file') : null,
     live ? h('button', { type:'button', class:'btn sm', id:'fr-up', on:{ click:() => fup.click() } }, 'Upload decisions') : null,
     !S.off ? h('button', { type:'button', class:'btn sm', id:'fr-offbtn', on:{ click:() => foff.click() } }, 'Review from an offline file') : h('button', { type:'button', class:'btn sm', id:'fr-leave', on:{ click:leaveOffline } }, 'Leave offline review'),
+    h('button', { type:'button', class:'btn sm fr-wide', id:'fr-hide', on:{ click:() => { S.nolist = !S.nolist; const a = $('app'); if (a) a.classList.toggle('fr-nolist', S.nolist); $('hide').textContent = S.nolist ? 'Show species list' : 'Hide species list'; } } }, S.nolist ? 'Show species list' : 'Hide species list'),
     live ? h('button', { type:'button', class:'btn sm', id:'fr-reload', on:{ click:async () => { try { await loadRows(); render(); } catch (e) { say(e.message); } } } }, 'Reload') : null,
     fup, foff);
   box.append(bar);
@@ -136,7 +140,7 @@ function shell() {
     box.append(h('p', { class:'muted', id:'fr-wait' }, S.busy ? 'Loading the staged facts…' : 'Not loaded. Without a connection: choose "Review from an offline file" (a file saved earlier with "Download for offline review"; it holds shop data, keep it private, never put it in a repository).'));
     return;
   }
-  box.append(h('div', { class:'fr-main', id:'fr-app' },
+  box.append(h('div', { class:'fr-main' + (S.nolist ? ' fr-nolist' : ''), id:'fr-app' },
     h('aside', { class:'fr-aside' },
       h('label', { for:'fr-fs', style:'margin-top:0' }, 'Show rows that are'),
       h('select', { id:'fr-fs', on:{ change:render } }, ...[['pending','pending (to decide)'],['changed','changed since I decided'],['unclear','from an unclear cultivar'],['approved','approved'],['rejected','rejected'],['all','all']].map(([v, t]) => h('option', { value:v }, t))),
@@ -165,10 +169,11 @@ function render() {
   const list = [...by.values()].filter(g => (!q || g.latin.toLowerCase().includes(q) || g.sid.includes(q)) && g.rows.some(r => matches(r, f))).sort((a, b) => a.latin.localeCompare(b.latin));
   const pend = S.rows.filter(r => r.status === 'pending').length;
   $('cnt').textContent = `${S.rows.length} rows · ${pend} pending · ${S.rows.filter(r => r.status === 'approved').length} approved · ${S.rows.filter(r => r.status === 'approved' && !r.published_at).length} approved, not yet in an entry`;
+  S.list = list.map(g => g.sid); $('app').classList.toggle('fr-sel', !!(S.sel && by.get(S.sel)));
   const ul = $('spl'); ul.replaceChildren();
   for (const g of list) {
     const p = g.rows.filter(r => r.status === 'pending').length;
-    ul.append(h('li', {}, h('button', { type:'button', class:g.sid === S.sel ? 'fr-on' : '', on:{ click:() => { S.sel = g.sid; render(); } } }, h('span', { class:'fr-l' }, g.latin), h('i', {}, `${p} to decide / ${g.rows.length}`))));
+    ul.append(h('li', {}, h('button', { type:'button', class:g.sid === S.sel ? 'fr-on' : '', on:{ click:() => pick(g.sid) } }, h('span', { class:'fr-l' }, g.latin), h('i', {}, `${p} to decide / ${g.rows.length}`))));
   }
   if (!list.length) ul.append(h('li', { class:'fr-hint' }, 'Nothing matches.'));
   renderDetail(by.get(S.sel), f);
@@ -178,7 +183,10 @@ function render() {
 function renderDetail(g, f) {
   const d = $('detail'); d.replaceChildren();
   if (!g) { d.append(h('div', { class:'fr-empty' }, 'Choose a species on the left.')); return; }
-  d.append(h('h2', {}, h('i', {}, g.latin)));
+  const i = S.list.indexOf(g.sid), nxt = S.list.length ? S.list[(i + 1) % S.list.length] : null;
+  const nav = () => h('div', { class:'fr-nav' }, h('button', { type:'button', class:'btn sm fr-back', on:{ click:() => pick(null) } }, '← Species list'),
+    nxt && nxt !== g.sid ? h('button', { type:'button', class:'btn sm fr-next', on:{ click:() => pick(nxt) } }, 'Next species →') : null);
+  d.append(nav(), h('h2', {}, h('i', {}, g.latin)));
   const prop = g.rows.filter(r => r.status === 'pending' && r.proposed != null && r.cv_state !== 'unknown');
   if (prop.length) {
     let armed = false; const b = h('button', { type:'button', class:'btn sm primary', on:{ click:async () => {
@@ -228,6 +236,7 @@ function renderDetail(g, f) {
     }
     d.append(h('div', { class:'fr-group' }, h('h3', {}, title, gb), ub, ...rows.map(rowCard)));
   }
+  d.append(nav());
 }
 
 function editorFor(row, def) {
@@ -262,9 +271,9 @@ function rowCard(row) {
   const tbl = h('table', { class:'fr-tbl' }, h('thead', {}, h('tr', {}, h('th', {}, 'Shop'), h('th', {}, 'Page text'), h('th', {}, 'Read as'), h('th', {}, ''))),
     h('tbody', {}, ...row.candidates.map(c => {
       const u = safeU(c.url), name = SHOPS[c.supplier] || c.supplier;
-      return h('tr', {}, h('td', {}, u ? h('a', { href:u, target:'_blank', rel:'noopener noreferrer' }, name) : name, h('br'), h('small', {}, c.product || '')),
-        h('td', {}, c.raw, c.others ? h('small', {}, ' (also: ' + c.others + ')') : null, h('br'), h('small', {}, c.label || '')),
-        c.value == null ? h('td', { class:'fr-unread' }, 'not read: ', c.why || '') : h('td', {}, fmt(c.value), c.note ? h('br') : null, c.note ? h('small', {}, c.note) : null),
+      return h('tr', {}, h('td', { 'data-th':'Shop' }, u ? h('a', { href:u, target:'_blank', rel:'noopener noreferrer' }, name) : name, h('br'), h('small', {}, c.product || '')),
+        h('td', { 'data-th':'Page text' }, c.raw, c.others ? h('small', {}, ' (also: ' + c.others + ')') : null, h('br'), h('small', {}, c.label || '')),
+        c.value == null ? h('td', { class:'fr-unread', 'data-th':'Read as' }, 'not read: ', c.why || '') : h('td', { 'data-th':'Read as' }, fmt(c.value), c.note ? h('br') : null, c.note ? h('small', {}, c.note) : null),
         h('td', {}, c.value != null && row.status === 'pending' ? h('button', { type:'button', class:'btn sm', title:'Put this value in the box below', on:{ click:() => ed.set(c.value) } }, 'use') : ''));
     })));
   let cvIn = null, cvBox = null;

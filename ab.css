@@ -606,3 +606,31 @@ html[data-ui="new"] .ab-formbar .btn{min-height:var(--ab-touch,48px)}
 #v-facts .fr-err{color:var(--lingon);font-size:14px;white-space:pre-wrap}
 #v-facts .fr-empty{color:var(--ink-muted,var(--muted));padding:30px;text-align:center}
 #v-facts a{color:var(--sky)}
+/* 2.17.2: review screen on phones and narrow windows: the list OR one species; table rows stacked */
+#v-facts .fr-nav{display:flex;justify-content:space-between;gap:var(--space-2,8px);margin:0 0 var(--space-2,8px)}
+#v-facts .fr-nav:last-child{margin:var(--space-3,12px) 0 0}
+#v-facts .fr-main.fr-nolist{grid-template-columns:minmax(0,1fr)}
+#v-facts .fr-main.fr-nolist .fr-aside{display:none}
+#v-facts .fr-back{visibility:hidden}
+#v-facts .fr-main.fr-nolist .fr-back{visibility:visible}
+@media (max-width:800px){
+  #v-facts .fr-wide{display:none}
+  #v-facts .fr-main,#v-facts .fr-main.fr-nolist{grid-template-columns:minmax(0,1fr)}
+  #v-facts .fr-main.fr-nolist .fr-aside{display:block}
+  #v-facts .fr-aside{position:static;max-height:none}
+  #v-facts .fr-main:not(.fr-sel) #fr-detail{display:none}
+  #v-facts .fr-main.fr-sel .fr-aside{display:none}
+  #v-facts .fr-back{visibility:visible}
+  #v-facts .fr-row{padding:10px}
+  #v-facts .fr-tbl thead{display:none}
+  #v-facts .fr-tbl,#v-facts .fr-tbl tbody,#v-facts .fr-tbl tr,#v-facts .fr-tbl td{display:block;width:100%}
+  #v-facts .fr-tbl tr{border-bottom:1px solid var(--line);padding:6px 0;position:relative}
+  #v-facts .fr-tbl td{border:0;padding:2px 0}
+  #v-facts .fr-tbl td[data-th]::before{content:attr(data-th) ": ";font-size:12px;color:var(--ink-muted,var(--muted))}
+  #v-facts .fr-tbl td:first-child::before{content:none}
+  #v-facts .fr-tbl td:last-child{position:absolute;top:6px;right:0;width:auto}
+  #v-facts .fr-acts input.fr-note{flex-basis:100%}
+  #v-facts .fr-acts .btn{min-height:var(--touch-phone,44px)}
+  #v-facts .fr-edit{gap:10px 14px}
+  #v-facts label.fr-opt{min-height:36px}
+}
