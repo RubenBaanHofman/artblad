@@ -636,3 +636,7 @@ html[data-ui="new"] .ab-formbar .btn{min-height:var(--ab-touch,48px)}
 }
 /* 2.17.3: species values taken from the cultivars */
 .card .cvstar{color:var(--ink-muted,var(--muted));font-weight:600;margin-left:2px;cursor:help}
+/* 2.17.4: Plantuse rows in the review screen; licence and private mark on source pills */
+#v-facts .fr-badge.fr-src{background:var(--sky-soft);color:var(--sky)}
+#v-facts .fr-edit input.fr-txt{width:min(100%,420px)}
+.pill.srcp .srcr{opacity:.8;font-size:.85em}

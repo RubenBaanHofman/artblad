@@ -17,14 +17,19 @@ const SRC={
   // PUBLIC-REVIEW: supplier values are private-only (register R2, R10); never copy entries with by 'suppliers' or 'pick' to a public site or database.
   suppliers:{en:'Supplier websites (admin-checked)',short:'Suppliers',url:''},
   // 2.17.0: an admin's choice between two outside sources that differ (entry id "pick-<sid>" or "pick-<sid>--<cultivar key>").
-  pick:{en:'Admin choice between sources',short:'Admin choice',url:''}
+  pick:{en:'Admin choice between sources',short:'Admin choice',url:''},
+  // 2.17.4: short word lists read from Plantuse articles (licence per article, mostly CC BY-NC-SA 3.0), approved by an
+  // admin in the review screen before Artie writes them. src.rights 'private-only'.
+  // PUBLIC-REVIEW: Plantuse values are private-only (register R11); never copy entries with by 'plantuse' to a public site, wiki, print for sale or export for others.
+  plantuse:{en:'Plantuse articles (private use only)',short:'Plantuse',url:''}
 };
 // Later in this list wins when two sources give a different single value (people always win over all of them).
+// 2.17.4 (Ruben): Plantuse right after suppliers: it wins over shop values, the botanical sources win over it.
 // 2.17.0 (Ruben): supplier values come first, so the automatic sources win and suppliers only fill gaps; a difference is
 // listed, and an admin can pick the other value ('pick', last, so it wins over every source; people still win over it).
-const SRC_ORDER=['suppliers','rules','gbif','wikidata','usda','ellenberg','wcvp','grin','slu-risk','eu-ias','pick'];
+const SRC_ORDER=['suppliers','plantuse','rules','gbif','wikidata','usda','ellenberg','wcvp','grin','slu-risk','eu-ias','pick'];
 // Sources that do not count as "already filled in by Artie" (the request button stays).
-const SRC_NOFILL=['suppliers','pick'];
+const SRC_NOFILL=['suppliers','plantuse','pick'];
 const srcRank=b=>{const i=SRC_ORDER.indexOf(b);return i<0?SRC_ORDER.length:i};
 const srcName=b=>(SRC[b]&&SRC[b].en)||String(b||'');
 const srcShort=b=>(SRC[b]&&(SRC[b].short||SRC[b].en))||String(b||'');
@@ -48,9 +53,12 @@ function addSources(base,ents,keep){
 }
 const labOf=(d,f,v)=>{if(!d||!d.o)return String(v);const all=Array.isArray(d.o)?d.o:[].concat(...Object.values(d.o));const o=optsOf(d,f).find(x=>x.k===v)||all.find(x=>x.k===v);return o?trs(o.en,o.sv):String(v)};
 const srcTitle=b=>b==='suppliers'?tr('Facts from supplier websites, each approved by an admin before Artie (bot) saved them. Other outside sources and people’s entries take priority.','Uppgifter från leverantörers webbplatser, var och en godkänd av en admin innan Artie (bot) sparade dem. Andra externa källor och personers poster går före.','Gegevens van websites van leveranciers, elk goedgekeurd door een beheerder voordat Artie (bot) ze opsloeg. Andere externe bronnen en invoer van mensen gaan voor.')
+  :b==='plantuse'?tr('Word lists read from a Plantuse article, each value approved by an admin before Artie (bot) saved it. Not verified botanical data; private use only. Botanical sources and people’s entries take priority.','Ordlistor lästa ur en Plantuse-artikel, varje värde godkänt av en admin innan Artie (bot) sparade det. Inte verifierade botaniska uppgifter; endast privat bruk. Botaniska källor och personers poster går före.','Woordlijsten uit een Plantuse-artikel, elke waarde goedgekeurd door een beheerder voordat Artie (bot) ze opsloeg. Geen geverifieerde botanische gegevens; alleen privégebruik. Botanische bronnen en invoer van mensen gaan voor.')
   :b==='pick'?tr('An admin chose this value where outside sources differ. People’s entries always take priority.','En admin valde detta värde där externa källor skiljer sig. Personers poster går alltid före.','Een beheerder koos deze waarde waar externe bronnen verschillen. Invoer van mensen gaat altijd voor.')
   :tr('Filled in automatically by Artie (bot). People’s entries always take priority.','Ifyllt automatiskt av Artie (bot). Personers poster går alltid före.','Automatisch ingevuld door Artie (bot). Invoer van mensen gaat altijd voor.');
-const srcPill=e=>{const u=safeUrl((e.src&&e.src.url)||(SRC[e.by]||{}).url);return '<span class="pill srcp" title="'+esc(srcTitle(e.by))+'">'+esc(tr('From ','Från ','Uit '))+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(srcName(e.by))+'</a>':esc(srcName(e.by)))+'</span>'};
+// 2.17.4: the pill also shows the licence and a private-use mark when the entry carries them (Plantuse, suppliers).
+const srcRights=e=>{const x=e.src||{},p=[];if(x.licence)p.push(String(x.licence));if(x.rights==='private-only')p.push(tr('private use only','endast privat bruk','alleen privégebruik'));return p.join(' · ')};
+const srcPill=e=>{const u=safeUrl((e.src&&e.src.url)||(SRC[e.by]||{}).url),r=srcRights(e);return '<span class="pill srcp" title="'+esc(srcTitle(e.by)+(r?' ('+r+')':''))+'">'+esc(tr('From ','Från ','Uit '))+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(srcName(e.by))+'</a>':esc(srcName(e.by)))+(r?' <small class="srcr">'+esc(r)+'</small>':'')+'</span>'};
 const artieBtn=s=>(SB&&CANW&&!s.isCv&&!s.nAuto)?'<p class="artie w-only"><button type="button" class="btn sm" data-act="artie-req" data-sid="'+esc(s.sid)+'" data-latin="'+esc(s.latin)+'">'+esc(tr('Ask Artie (bot) to pre-fill this species','Be Artie (bot) att förifylla arten','Vraag Artie (bot) deze soort vooraf in te vullen'))+'</button></p>':'';
 // Split one entry into the part for the species and the part for its cultivar (if any).
 const entCv=e=>cvNorm(e.fields&&e.fields.cultivar);
@@ -137,7 +145,7 @@ async function srcPick(s,k,by,v){
   if(by==null){delete f[k];delete picks[k]}else{f[k]=v;picks[k]={from:by,at:today()}}
   if(s.isCv)f.cultivar=s.cv;
   const keys=Object.keys(f).filter(x=>x!=='cultivar');
-  const priv=Object.values(picks).some(p=>p.from==='suppliers');
+  const priv=Object.values(picks).some(p=>p.from==='suppliers'||p.from==='plantuse');
   if(!keys.length){if(old)await Data.delEntry(id);return}
   // PUBLIC-REVIEW: a pick copies the value of the chosen source; from suppliers it stays private-only (register R10).
   await Data.saveEntry(id,{sid:s.sid,latin:s.latin,date:today(),form:s.form,by:'pick',

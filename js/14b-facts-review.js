@@ -21,7 +21,14 @@ const FIELDS = {
   spacing:{ label:'Planting spacing', kind:'num', hint:'centimetres (herbaceous plants)' },
   sowHarvest:{ label:'Sow to harvest', kind:'num', hint:'days' },
   szone:  { label:'Swedish zone', kind:'text', hint:'a number 0 to 8, or a range such as 1-4', re:/^[0-8](-[0-8])?$/ },
+  // 2.17.4: fields Plantuse rows bring (options from the app's own lists, so keys always match)
+  uses:   { label:'Uses', kind:'multi', opts:[...new Map([...USES_W, ...USES_H].map(o => [o.k, o.en])).entries()] },
+  edible: { label:'Edible part / notes', kind:'text', hint:'free text, e.g. "Edible: fruit, leaves (Plantuse)"', re:/^.{1,300}$/, keepSpaces:true },
+  caut:   { label:'Cautions', kind:'multi', opts:CAUT.map(o => [o.k, o.en]) },
 };
+// 2.17.4: rows from other sources than the shops (fact_staging.source, default 'suppliers')
+const SOURCES = { suppliers:'Supplier websites', plantuse:'Plantuse article (private use only)' };
+const srcOfRow = r => r.source || 'suppliers';
 const S = { rows:[], sel:null, off:null, orig:new Map(), queue:new Map(), loaded:false, busy:false, err:'', list:[], nolist:false };
 // 2.17.2: narrow screens show the species list OR one species (with a way back); wide screens can hide the list.
 const narrow = () => window.matchMedia('(max-width:800px)').matches;
@@ -144,6 +151,7 @@ function shell() {
     h('aside', { class:'fr-aside' },
       h('label', { for:'fr-fs', style:'margin-top:0' }, 'Show rows that are'),
       h('select', { id:'fr-fs', on:{ change:render } }, ...[['pending','pending (to decide)'],['changed','changed since I decided'],['unclear','from an unclear cultivar'],['approved','approved'],['rejected','rejected'],['all','all']].map(([v, t]) => h('option', { value:v }, t))),
+      h('label', { for:'fr-src' }, 'Source'), h('select', { id:'fr-src', on:{ change:render } }, ...[['','all sources'], ...Object.entries(SOURCES)].map(([v, t]) => h('option', { value:v }, t))),
       h('label', { for:'fr-q' }, 'Search species'), h('input', { type:'text', id:'fr-q', placeholder:'Latin name', on:{ input:render } }),
       h('div', { class:'fr-cnt', id:'fr-cnt' }), h('ul', { class:'fr-spl', id:'fr-spl' })),
     h('section', { id:'fr-detail' }, h('div', { class:'fr-empty' }, 'Choose a species on the left.'))));
@@ -159,8 +167,9 @@ async function open() {
 }
 
 // ---- list and filters ------------------------------------------------------------------------------------
-const matches = (r, f) => f === 'all' || (f === 'pending' && r.status === 'pending') || (f === 'approved' && r.status === 'approved') || (f === 'rejected' && r.status === 'rejected')
-  || (f === 'changed' && r.status === 'pending' && r.changed_since_review) || (f === 'unclear' && r.cv_state === 'unknown' && r.status === 'pending');
+const srcOk = r => { const e = $('src'); return !e || !e.value || srcOfRow(r) === e.value; };
+const matches = (r, f) => srcOk(r) && (f === 'all' || (f === 'pending' && r.status === 'pending') || (f === 'approved' && r.status === 'approved') || (f === 'rejected' && r.status === 'rejected')
+  || (f === 'changed' && r.status === 'pending' && r.changed_since_review) || (f === 'unclear' && r.cv_state === 'unknown' && r.status === 'pending'));
 function render() {
   if (!$('fs')) return;
   const f = $('fs').value, q = $('q').value.trim().toLowerCase();
@@ -254,9 +263,9 @@ function editorFor(row, def) {
     get = () => { const n = parseFloat(i.value); return Number.isFinite(n) && n > 0 ? n : null; };
     box.set = v => { i.value = typeof v === 'number' ? v : ''; };
   } else {
-    const i = h('input', { type:'text', class:'fr-zone' }); if (typeof init === 'string') i.value = init;
+    const i = h('input', { type:'text', class:def.keepSpaces ? 'fr-txt' : 'fr-zone' }); if (typeof init === 'string') i.value = init;
     box.append(i, h('span', { class:'fr-hint' }, def.hint));
-    get = () => { const t = i.value.trim().replace(/\s+/g, ''); return def.re.test(t) ? t : null; };
+    get = () => { const t = def.keepSpaces ? i.value.trim().replace(/\s+/g, ' ') : i.value.trim().replace(/\s+/g, ''); return def.re.test(t) ? t : null; };
     box.set = v => { i.value = typeof v === 'string' ? v : ''; };
   }
   box.get = get; return box;
@@ -266,13 +275,14 @@ function rowCard(row) {
   const def = FIELDS[row.field] || { label:row.field, kind:'text', hint:'', re:/^.+$/ };
   const ed = editorFor(row, def);
   const head = h('h4', {}, def.label, h('span', { class:'fr-badge fr-' + row.status }, row.status),
+    srcOfRow(row) !== 'suppliers' ? h('span', { class:'fr-badge fr-src' }, SOURCES[srcOfRow(row)] || srcOfRow(row)) : null,
     row.changed_since_review ? h('span', { class:'fr-badge fr-flag' }, 'shop data changed since your decision') : null,
     row.published_at ? h('span', { class:'fr-badge fr-pub' }, 'in an entry since ' + row.published_at.slice(0, 10)) : null);
-  const tbl = h('table', { class:'fr-tbl' }, h('thead', {}, h('tr', {}, h('th', {}, 'Shop'), h('th', {}, 'Page text'), h('th', {}, 'Read as'), h('th', {}, ''))),
+  const tbl = h('table', { class:'fr-tbl' }, h('thead', {}, h('tr', {}, h('th', {}, srcOfRow(row) === 'suppliers' ? 'Shop' : 'Source'), h('th', {}, srcOfRow(row) === 'suppliers' ? 'Page text' : 'Words read'), h('th', {}, 'Read as'), h('th', {}, ''))),
     h('tbody', {}, ...row.candidates.map(c => {
-      const u = safeU(c.url), name = SHOPS[c.supplier] || c.supplier;
+      const u = safeU(c.url), name = c.supplier === 'plantuse' ? 'Plantuse' : (SHOPS[c.supplier] || c.supplier);
       return h('tr', {}, h('td', { 'data-th':'Shop' }, u ? h('a', { href:u, target:'_blank', rel:'noopener noreferrer' }, name) : name, h('br'), h('small', {}, c.product || '')),
-        h('td', { 'data-th':'Page text' }, c.raw, c.others ? h('small', {}, ' (also: ' + c.others + ')') : null, h('br'), h('small', {}, c.label || '')),
+        h('td', { 'data-th':'Page text' }, c.raw, c.others ? h('small', {}, ' (also: ' + c.others + ')') : null, h('br'), h('small', {}, c.label || ''), c.licence && c.supplier === 'plantuse' && !String(c.label || '').includes(c.licence) ? h('small', {}, ' · ' + c.licence) : null),
         c.value == null ? h('td', { class:'fr-unread', 'data-th':'Read as' }, 'not read: ', c.why || '') : h('td', { 'data-th':'Read as' }, fmt(c.value), c.note ? h('br') : null, c.note ? h('small', {}, c.note) : null),
         h('td', {}, c.value != null && row.status === 'pending' ? h('button', { type:'button', class:'btn sm', title:'Put this value in the box below', on:{ click:() => ed.set(c.value) } }, 'use') : ''));
     })));
