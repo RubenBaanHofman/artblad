@@ -26,6 +26,9 @@ AB_BR.ssort=store.get('ab.browse.ssort')||'fit';AB_BR.low=store.get('ab.browse.l
 // 2.16.4: laptop panels can be hidden so the results get the width (Ruben 9 Dec). Kept per browser.
 AB_BR.hide=(()=>{try{return Object.assign({side:false,wish:false},JSON.parse(store.get('ab.browse.hide')||'{}'))}catch(e){return{side:false,wish:false}}})();
 function brHideSave(){store.set('ab.browse.hide',JSON.stringify(AB_BR.hide))}
+// 2.17.5 (Ruben): "Clear selection" under each Hide button (laptop windows).
+function brClearBtn(act){return '<button type="button" class="ab-btn ab-btn-quiet ab-pclear" data-act="'+act+'">'+esc(tr('Clear selection','Rensa urvalet','Selectie wissen'))+'</button>'}
+function brHeadBtns(k,act){return '<div class="ab-pbtns">'+brHideBtn(k)+brClearBtn(act)+'</div>'}
 function brHideBtn(k){return '<button type="button" class="ab-btn ab-btn-quiet ab-phide" data-act="br-hide" data-k="'+k+'" aria-label="'+esc(tr('Hide this panel','Dölj panelen','Paneel verbergen'))+'">'+esc(tr('Hide','Dölj','Verbergen'))+'</button>'}
 function brWishCount(){return BR_WISH.reduce((n,k)=>n+((AB_BR.f.sets[k]||[]).length),0)+(AB_BR.f.edib?1:0)}
 const brSortKey=()=>AB_BR.mode==='site'?AB_BR.ssort:AB_BR.sort;
@@ -110,17 +113,17 @@ function brCompute(){
   if(useF){const before=L.length;L=L.filter(brPass);outside=q?before-L.length:0}
   const so=brSortKey(),byLat=(a,b)=>String(a.latin).localeCompare(String(b.latin)),cmpS=(a,b)=>so==='fav'?(Number(Fav.has(b.sid))-Number(Fav.has(a.sid)))||byName(a,b):so==='recent'?b.updated-a.updated:so==='verdict'?(b.m.verdict||0)-(a.m.verdict||0)||byName(a,b):so==='no'?a.created-b.created:so==='latin'?byLat(a,b):byName(a,b);
   L.sort((a,b)=>q&&(so==='az'||so==='fit')?brRank(a,q)-brRank(b,q)||cmpS(a,b):cmpS(a,b));
-  let groups=null,low=0;
+  let groups=null,low=0,lowShown=0;
   if(mode==='site'){
     const spot=brSpot();const G={fits:[],edge:[],no:[],unknown:[]};
-    L.forEach(s=>{const c=completeness(s);if(!AB_BR.low&&c<35){low++;return}
+    L.forEach(s=>{const c=completeness(s);if(c<35){if(!AB_BR.low){low++;return}lowShown++}
       const fit=brFit(s,spot);if(!AB_BR.limit&&(fit.f.cold==='edge'||fit.f.cold==='no'))return;G[fit.overall].push({s,fit,sc:brScore(fit),bin:brBin(c)})});
     // Best fit (default): within each group, the most of winter, soil, moisture and light that fit first, then the
     // more complete sheets (in bins), then the name. Other sorts keep their order inside the groups.
     if(so==='fit')Object.keys(G).forEach(k=>G[k].sort((a,b)=>b.sc-a.sc||b.bin-a.bin||(q?brRank(a.s,q)-brRank(b.s,q):0)||byName(a.s,b.s)));
     groups=G;L=G.fits.concat(G.edge,G.no,G.unknown).map(x=>x.s);
   }
-  BR_SHOWN=L;return {L,groups,outside,low};
+  BR_SHOWN=L;return {L,groups,outside,low,lowShown};
 }
 
 /* ---------- pictograms (5 Dec: shade = cloud; moisture 2 and 4 drawn) ---------- */
@@ -254,7 +257,7 @@ function abBrowse(){
   const box=$('#abBrowse');if(!box||!abNew())return;
   const mode=AB_BR.mode,lap=abLaptop(),g=abPrimary();
   if(mode==='site'&&!AB_BR.site.src)brSiteFrom(g?'garden':'map');
-  const {L,groups,outside,low}=brCompute(),so=brSortKey(),fc=brFCount(),sn=brSiteName(),view=AB_BR.view||(lap?'cards':'list');
+  const {L,groups,outside,low,lowShown}=brCompute(),so=brSortKey(),fc=brFCount(),sn=brSiteName(),view=AB_BR.view||(lap?'cards':'list');
   const seg=abSeg([['all',tr('All species','Alla arter','Alle soorten')],['site',tr('Fit a site','Passa en plats','Past bij een plek')],['filter',tr('Filter','Filtrera','Filteren')]],mode,'data-brmode');
   const search='<label class="ab-search"><span class="sr">'+esc(tr('Search by name','Sök på namn','Zoeken op naam'))+'</span>'+abIcon('browse',18)+'<input type="search" id="abBrQ" value="'+esc(AB_BR.q)+'" placeholder="'+esc(tr('Name in Swedish, English or Latin','Namn på svenska, engelska eller latin','Naam in het Nederlands, Engels of Latijn'))+'" aria-describedby="abBrQh" autocomplete="off" enterkeyhint="search"><span id="abBrQh" class="sr">'+esc(tr('Latin, English, Swedish or Dutch; no accents needed','Latin, svenska, engelska eller nederländska; accenter behövs inte','Latijn, Nederlands, Engels of Zweeds; accenten zijn niet nodig'))+'</span></label>';
   const menuX=lap?'':'<button type="button" role="menuitemradio" aria-checked="'+(view==='cards')+'" data-brview="cards">'+esc(tr('Show as cards','Visa som kort','Toon als kaarten'))+'</button><button type="button" role="menuitemradio" aria-checked="'+(view==='list')+'" data-brview="list">'+esc(tr('Show as list','Visa som lista','Toon als lijst'))+'</button>'+
@@ -271,6 +274,8 @@ function abBrowse(){
   if(mode==='all'&&fc)notes+='<p class="ab-note">'+esc(fc+' '+(fc===1?tr('filter set, not used in All species','filter valt, används inte i Alla arter','filter ingesteld, niet gebruikt bij Alle soorten'):tr('filters set, not used in All species','filter valda, används inte i Alla arter','filters ingesteld, niet gebruikt bij Alle soorten')))+' · <button type="button" class="ab-linkbtn" data-act="br-mode" data-k="filter">'+esc(tr('use them','använd dem','gebruiken'))+'</button></p>';
   if(mode==='site'){const known=Object.keys(AB_BR.site.vals).filter(k=>AB_BR.site.vals[k]!==''&&AB_BR.site.vals[k]!=null).length;if(known<3)notes+='<p class="ab-note">'+esc(tr('Few site values are known, so most species show “Not enough data”. Add light, moisture, soil and the lowest winter temperature under ','Få platsvärden är kända, så de flesta arter visar ”För lite data”. Lägg till ljus, fukt, jord och lägsta vintertemperatur under ','Weinig plekgegevens zijn bekend, dus de meeste soorten tonen “Te weinig gegevens”. Voeg licht, vocht, grond en de laagste wintertemperatuur toe onder ')+(lap?tr('Your site.','Din plats.','Jouw plek.'):tr('Site.','Plats.','Plek.')))+'</p>'}
   if(mode==='site'&&low)notes+='<p class="ab-note ab-lownote">'+esc(low+' '+(low===1?tr('species with a sheet under 35 % complete is not shown','art med ett blad under 35 % ifyllt visas inte','soort met een blad onder 35 % ingevuld wordt niet getoond'):tr('species with sheets under 35 % complete are not shown','arter med blad under 35 % ifyllda visas inte','soorten met bladen onder 35 % ingevuld worden niet getoond')))+' · <button type="button" class="ab-linkbtn" data-act="br-lowshow">'+esc(tr('Show them','Visa dem','Toon ze'))+'</button></p>';
+  // 2.17.5: once shown, thin sheets can be hidden again from the same place.
+  if(mode==='site'&&AB_BR.low&&lowShown)notes+='<p class="ab-note ab-lownote">'+esc(lowShown+' '+(lowShown===1?tr('species with a sheet under 35 % complete is shown','art med ett blad under 35 % ifyllt visas','soort met een blad onder 35 % ingevuld wordt getoond'):tr('species with sheets under 35 % complete are shown','arter med blad under 35 % ifyllda visas','soorten met bladen onder 35 % ingevuld worden getoond')))+' · <button type="button" class="ab-linkbtn" data-act="br-lowhide">'+esc(tr('Hide them','Dölj dem','Verberg ze'))+'</button></p>';
   if(mode==='site'&&L.length)notes+='<p class="ab-note ab-legend">'+esc(tr('Card footer: light · moisture · layer, and how complete the fact sheet is.','Kortets fot: ljus · fukt · skikt, och hur ifyllt faktabladet är.','Onderaan de kaart: licht · vocht · laag, en hoe volledig de fiche is.'))+'<br>'+esc(tr('Fit letters: W winter, Su summer, L light, M moisture, So soil.','Bokstäverna: W vinter, Su sommar, L ljus, M fukt, So jord.','Letters: W winter, Su zomer, L licht, M vocht, So grond.'))+'</p>';
   if(mode==='site')notes+=brActiveHTML(tr('Also filtered by:','Även filtrerat på:','Ook gefilterd op:'));
   if(mode==='filter')notes+=brActiveHTML(tr('Filters:','Filter:','Filters:'));
@@ -296,7 +301,7 @@ function abBrowse(){
   const top=lap?'<div class="ab-brtop">'+abHead(abW('browse'))+seg+search+'</div>':abHead(abW('browse'))+seg+search+'<div class="ab-brbar">'+phoneBtn+sortSel+'</div>';
   const results='<div class="ab-brres"><div class="ab-bhrow"><h2 class="ab-bh">'+esc(heading)+' <span class="ab-note">'+L.length+'</span></h2>'+(lap?sortSel:'')+'</div>'+notes+res+more+'</div>';
   const keepFocus=document.activeElement&&document.activeElement.id==='abBrQ',pos=keepFocus?document.activeElement.selectionStart:0;
-  const wishOn=lap&&mode==='site',wish=wishOn&&!AB_BR.hide.wish?'<section class="ab-brpanel" aria-label="'+esc(tr('Plant wishes','Växtönskemål','Plantwensen'))+'"><div class="ab-phead"><h2 class="ab-ptitle">'+esc(tr('Plant wishes','Växtönskemål','Plantwensen'))+'</h2>'+brHideBtn('wish')+'</div><p class="ab-note" style="margin-top:0">'+esc(tr('Where it goes, what it should do, what you want to eat.','Var den ska stå, vad den ska göra, vad du vill äta.','Waar hij komt, wat hij moet doen, wat je wilt eten.'))+'</p>'+brWishPanel()+'</section>':'';
+  const wishOn=lap&&mode==='site',wish=wishOn&&!AB_BR.hide.wish?'<section class="ab-brpanel" aria-label="'+esc(tr('Plant wishes','Växtönskemål','Plantwensen'))+'"><div class="ab-phead"><h2 class="ab-ptitle">'+esc(tr('Plant wishes','Växtönskemål','Plantwensen'))+'</h2>'+brHeadBtns('wish','br-wclear')+'</div><p class="ab-note" style="margin-top:0">'+esc(tr('Where it goes, what it should do, what you want to eat.','Var den ska stå, vad den ska göra, vad du vill äta.','Waar hij komt, wat hij moet doen, wat je wilt eten.'))+'</p>'+brWishPanel()+'</section>':'';
   const sideT=mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'),sideOn=lap&&panel&&!AB_BR.hide.side;
   // hidden panels come back from a row of buttons above the results
   let shows='';
@@ -304,7 +309,7 @@ function abBrowse(){
   if(wishOn&&AB_BR.hide.wish){const wn=brWishCount();shows+='<button type="button" class="ab-chip ab-pshow" data-act="br-show" data-k="wish">'+esc(tr('Show plant wishes','Visa växtönskemål','Toon plantwensen')+(wn?' · '+wn:''))+'</button>'}
   const results2=shows?results.replace('<div class="ab-brres">','<div class="ab-brres"><div class="ab-pshows">'+shows+'</div>'):results;
   const ncol=(sideOn?1:0)+(wish?1:0);
-  box.innerHTML=top+(ncol?'<div class="ab-brcols'+(ncol===2?' ab-brcols3':'')+'">'+(sideOn?'<div class="ab-brside"><section class="ab-brpanel" aria-label="'+esc(sideT)+'"><div class="ab-phead"><h2 class="ab-ptitle">'+esc(sideT)+'</h2>'+brHideBtn('side')+'</div>'+panel+'</section></div>':'')+(wish?'<div class="ab-brside ab-brwish">'+wish+'</div>':'')+results2+'</div>':results2)+
+  box.innerHTML=top+(ncol?'<div class="ab-brcols'+(ncol===2?' ab-brcols3':'')+'">'+(sideOn?'<div class="ab-brside"><section class="ab-brpanel" aria-label="'+esc(sideT)+'"><div class="ab-phead"><h2 class="ab-ptitle">'+esc(sideT)+'</h2>'+brHeadBtns('side',mode==='site'?'br-sclear':'br-clear')+'</div>'+panel+'</section></div>':'')+(wish?'<div class="ab-brside ab-brwish">'+wish+'</div>':'')+results2+'</div>':results2)+
     (!lap&&panel&&AB_BR.sheet?'<div class="ab-scrim ab-brscrim" data-brscrim><div class="ab-sheet ab-brsheet" role="dialog" aria-modal="true" aria-label="'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'"><div class="ab-sheethead"><b>'+esc(mode==='site'?tr('Your site','Din plats','Jouw plek'):tr('Filters','Filter','Filters'))+'</b>'+abBtn(tr('Show ','Visa ','Toon ')+L.length,{act:'br-sheet-close',v:'primary'})+'</div>'+panel+'</div></div>':'')+brBar();
   if(keepFocus){const q=$('#abBrQ');q.focus();try{q.setSelectionRange(pos,pos)}catch(e){}}
   brObserve();if(mode==='site'&&AB_BR.site.src==='map')brMapMount();
@@ -378,6 +383,8 @@ document.addEventListener('click',e=>{
   if(act==='br-unfold'){if(a.dataset.k==='no')AB_BR.poor=true;else AB_BR.unk=true;abBrowse();return}
   if(act==='br-lowshow'){AB_BR.low=true;AB_BR.n=60;AB_BR.pos=null;brSave();abBrowse();return}
   if(act==='br-hide'||act==='br-show'){AB_BR.hide[a.dataset.k]=act==='br-hide';brHideSave();abBrowse();return}
+  if(act==='br-sclear'){AB_BR.site.vals={};AB_BR.site.tags={};AB_BR.n=60;AB_BR.pos=null;abBrowse();return}
+  if(act==='br-lowhide'){AB_BR.low=false;AB_BR.n=60;AB_BR.pos=null;brSave();abBrowse();return}
   if(act==='br-wclear'){BR_WISH.forEach(k=>{AB_BR.f.sets[k]=[]});AB_BR.f.edib=0;AB_BR.n=60;AB_BR.pos=null;brSave();abBrowse();return}
   if(act==='br-sheet'){AB_BR.sheet=true;abBrowse();setTimeout(()=>{const b=document.querySelector('.ab-brsheet .ab-sheethead button');if(b)b.focus()},30);return}
   if(act==='br-sheet-close'){AB_BR.sheet=false;abBrowse();return}
