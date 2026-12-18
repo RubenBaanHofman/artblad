@@ -14,7 +14,7 @@ const BR_SETS=[['light','Light','Ljus','Licht',()=>LIGHT],['layer','Layer','Skik
   ['role','Role','Roll','Rol',()=>ROLE],['struct','Structure','Struktur','Structuur',()=>STRUCT],['eco','Ecosystem functions','Ekosystemfunktioner','Ecosysteemfuncties',()=>ECO_ALL],
   ['tol','Tolerates','Tål','Verdraagt',()=>TOL],['effort','Effort','Arbetsinsats','Inspanning',()=>EFFORT],['estab','Establishes','Etablering','Vestiging',()=>ESTAB]];
 const BR_MAIN=['light','layer','uses','type'];
-function brFDefault(){return {sets:Object.fromEntries(BR_SETS.map(a=>[a[0],[]])),caut:[],inv:'',edib:0,verdict:0,fav:false,list:'',cv:false,strict:false,ann:true,obs:false,v:2}}
+function brFDefault(){return {sets:Object.fromEntries(BR_SETS.map(a=>[a[0],[]])),caut:[],inv:'',edib:0,verdict:0,fav:false,list:'',cv:false,strict:false,wishLoose:false,ann:true,obs:false,v:2}}
 const AB_BR={mode:store.get('ab.browse.mode')||'all',q:'',sort:store.get('ab.browse.sort')||'az',view:store.get('ab.browse.view')||'',
   f:Object.assign(brFDefault(),brJ('ab.browse.f',{})),sel:new Set(),n:60,poor:false,unk:false,sheet:false,more:false,open:{},menu:false,
   site:{src:'',place:'',garden:'',vals:{},tags:{},geo:'',busy:false,note:''},limit:store.get('ab.browse.limit')!=='0',target:''};
@@ -46,14 +46,17 @@ const brLab=o=>tr(o.en,o.sv);
 // Number of filter groups that are set (favourites and list included; options not counted).
 function brFCount(){const f=AB_BR.f;return BR_SETS.reduce((t,a)=>t+(f.sets[a[0]].length?1:0),0)+(f.caut.length?1:0)+(f.inv?1:0)+(f.edib?1:0)+(f.verdict?1:0)+(f.fav?1:0)+(f.list?1:0)}
 // Within a group any ticked option counts; groups combine; "Leave out" excludes. Returns false when filtered out.
+// 2.17.6 (Ruben): in Fit a site the plant wishes need a filled-in, matching value by default (no data = no match);
+// "Also show species without data" in the Plant wishes window turns that off. Filter mode keeps its own option.
+function brStrict(k){const f=AB_BR.f;return AB_BR.mode==='site'&&(BR_WISH.indexOf(k)>=0||k==='edib')?!f.wishLoose:f.strict}
 function brPass(s){
   const f=AB_BR.f,m=s.m;
   if(f.fav&&!Fav.has(s.sid))return false;
   if(f.list){const L=listById(f.list);if(!L||(L.sids||[]).indexOf(s.sid)<0)return false}
-  for(const a of BR_SETS){const S=f.sets[a[0]];if(!S.length)continue;const v=m[a[0]];if(isEmpty(v)){if(f.strict)return false;continue}if(![].concat(v).some(k=>S.indexOf(k)>=0))return false}
+  for(const a of BR_SETS){const S=f.sets[a[0]];if(!S.length)continue;const v=m[a[0]];if(isEmpty(v)){if(brStrict(a[0]))return false;continue}if(![].concat(v).some(k=>S.indexOf(k)>=0))return false}
   if(f.caut.length&&(m.caut||[]).some(k=>f.caut.indexOf(k)>=0))return false;
   if(f.inv){const v=m.invasive;if(!v){if(f.strict)return false}else if(v==='high'||(f.inv==='none'&&v!=='none'))return false}
-  if(f.edib){const v=m.edibility;if(isEmpty(v)){if(f.strict)return false}else if(Number(v)<f.edib)return false}
+  if(f.edib){const v=m.edibility;if(isEmpty(v)){if(brStrict('edib'))return false}else if(Number(v)<f.edib)return false}
   if(f.verdict){const v=m.verdict;if(!v){if(f.strict)return false}else if(v<f.verdict)return false}
   return true;
 }
@@ -233,10 +236,13 @@ const BR_WISH=['layer','role','eco','uses'];
 function brWishPanel(){
   const f=AB_BR.f,n=BR_WISH.filter(k=>f.sets[k].length).length+(f.edib?1:0);
   let h='<div class="ab-fpanel">';
+  // 2.17.6 (Ruben): order Layer, Edible and other uses, Edibility at least, Ecosystem functions, Role.
   h+=BR_SETS.filter(a=>a[0]==='layer').map(a=>brFilterGroup(a,true)).join('');
-  h+=BR_SETS.filter(a=>a[0]==='role'||a[0]==='eco').map(a=>brFilterGroup(a,true)).join('');
   h+=BR_SETS.filter(a=>a[0]==='uses').map(a=>brFilterGroup(Object.assign(a.slice(),{1:'Edible and other uses',2:'Ätligt och annan användning',3:'Eetbaar en ander gebruik'}),true)).join('');
   h+='<div class="ab-fgrp"><p class="ab-label">'+esc(tr('Edibility at least','Ätlighet minst','Eetbaarheid minstens'))+'</p><select data-brsel2="edib">'+[[0,tr('Any','Alla','Alle')]].concat([1,2,3,4,5].map(v=>[v,v+' / 5'])).map(o=>'<option value="'+o[0]+'"'+(String(f.edib)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></div>';
+  h+=BR_SETS.filter(a=>a[0]==='eco').map(a=>brFilterGroup(a,true)).join('');
+  h+=BR_SETS.filter(a=>a[0]==='role').map(a=>brFilterGroup(a,true)).join('');
+  h+='<label class="ab-opt"><input type="checkbox" data-bropt="wishLoose"'+(f.wishLoose?' checked':'')+'> <span>'+esc(tr('Also show species without data for a wish','Visa även arter utan uppgift för ett önskemål','Ook soorten zonder gegevens voor een wens tonen'))+'</span></label>';
   if(n)h+='<button type="button" class="ab-btn ab-btn-quiet" data-act="br-wclear">'+esc(tr('Clear plant wishes','Rensa växtönskemål','Plantwensen wissen'))+' ('+n+')</button>';
   return h+'</div>';
 }
@@ -376,7 +382,7 @@ document.addEventListener('click',e=>{
   if(!act)return;
   if(act==='br-mode'){AB_BR.sheet=false;abBrowseMode(a.dataset.k);return}
   if(act==='br-fav'){AB_BR.f.fav=!AB_BR.f.fav;brSave();abBrowse();return}
-  if(act==='br-clear'){const keep={cv:AB_BR.f.cv,ann:AB_BR.f.ann,obs:AB_BR.f.obs,strict:AB_BR.f.strict};AB_BR.f=Object.assign(brFDefault(),keep);brSave();abBrowse();return}
+  if(act==='br-clear'){const keep={cv:AB_BR.f.cv,ann:AB_BR.f.ann,obs:AB_BR.f.obs,strict:AB_BR.f.strict,wishLoose:AB_BR.f.wishLoose};AB_BR.f=Object.assign(brFDefault(),keep);brSave();abBrowse();return}
   if(act==='br-rm'){const t=a.dataset.t,f=AB_BR.f;if(t==='f'){const S=f.sets[a.dataset.g],i=S.indexOf(a.dataset.v);if(i>=0)S.splice(i,1)}else if(t==='caut'){f.caut=f.caut.filter(k=>k!==a.dataset.v)}else if(t==='fav')f.fav=false;else if(t==='list')f.list='';else if(t==='inv')f.inv='';else if(t==='edib')f.edib=0;else if(t==='verdict')f.verdict=0;brSave();abBrowse();return}
   if(act==='br-more'){AB_BR.more=!AB_BR.more;abBrowse();return}
   if(act==='br-fold'){AB_BR.open[a.dataset.k]=!AB_BR.open[a.dataset.k];abBrowse();return}
