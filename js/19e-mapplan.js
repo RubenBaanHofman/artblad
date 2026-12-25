@@ -49,6 +49,8 @@ const mpM2=v=>numTxt(v<100?Math.round(v*10)/10:Math.round(v))+' m²';
 function mpBox(shapes){let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;shapes.forEach(s=>mpPts(s).forEach(c=>{const p=mpXY(c);x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}));return x0===Infinity?null:{w:x1-x0,h:y1-y0}}
 const mpTooBig=sh=>{const b=mpBox(sh);return b&&(b.w>MP_MAX+.01||b.h>MP_MAX+.01)};
 const mpSpread=s=>{const v=Number(s.spread);if(isFinite(v)&&v>0)return v;const x=bySid.get(s.sid),m=x&&((x.m||{}).spread);return isFinite(Number(m))&&Number(m)>0?Number(m)/100:null};
+// 2.17.7: the species alone (no cultivar, no count), for labels at middle zoom.
+const mpAbbrShort=s=>{const x=bySid.get(s.sid);if(!x)return s.name||'?';if(MP.view==='ill')return dispName(x);const w=String(x.latin||'').split(/\s+/);return (w[0]||'').slice(0,3)+(w[1]?' '+w[1].slice(0,3):'')};
 const mpAbbr=s=>{const x=bySid.get(s.sid);if(!x)return s.name||'?';if(MP.view==='ill')return dispName(x)+(s.cultivar?' ‘'+s.cultivar+'’':'');const w=String(x.latin||'').split(/\s+/);return (w[0]||'').slice(0,3)+(w[1]?' '+w[1].slice(0,3):'')+(s.cultivar?' ‘'+s.cultivar+'’':'')};
 /* ---------- the view ---------- */
 function updateMPlan(){
@@ -103,6 +105,20 @@ function mpTools(){
       MPK[MP.tool].g==='Point'?tr('Click where it goes.','Klicka där den ska vara.','Klik waar hij moet komen.'):
       tr('Click the corners. Enter or double-click finishes, Esc cancels, Backspace removes the last corner. Shift: right angles. Alt: no snapping.','Klicka på hörnen. Enter eller dubbelklick avslutar, Esc avbryter, Backsteg tar bort sista hörnet. Skift: räta vinklar. Alt: ingen fästning.','Klik de hoeken. Enter of dubbelklik rondt af, Esc annuleert, Backspace verwijdert de laatste hoek. Shift: rechte hoeken. Alt: niet uitlijnen.'))+'</p>';
 }
+/* 2.17.7 (Ruben 25 Dec): the cultivar is chosen by typing from the cultivars already entered under the species (same
+   typing field as the species). A name that is not one of them can still be used, as a new cultivar: the panel warns
+   and asks to tick "This is a new cultivar" (s.cvNew). Until it is ticked the name stays on the plan, marked. */
+function mpCvField(s,ro){
+  const sp=s.sid?bySid.get(s.sid):null,cvs=sp?sp.cvs.map(c=>c.cv):[],has=!!s.cultivar,known=has&&cvs.some(c=>cvKey(c)===cvKey(s.cultivar));
+  let h='<label class="f"><span class="fl">'+esc(tr('Cultivar','Sort','Cultivar'))+'</span><select data-mp="cultivar" data-spc="cvnew" aria-label="'+esc(tr('Cultivar','Sort','Cultivar'))+'"'+(ro||!sp?' disabled':'')+'>'+
+    '<option value="">'+esc(tr('– (the species, no cultivar)','– (arten, ingen sort)','– (de soort, geen cultivar)'))+'</option>'+
+    cvs.map(c=>'<option value="'+esc(c)+'"'+(known&&cvKey(c)===cvKey(s.cultivar)?' selected':'')+'>'+esc(cvQ(c))+'</option>').join('')+
+    (has&&!known?'<option value="'+esc(s.cultivar)+'" data-spc-new="'+esc(s.cultivar)+'" selected>'+esc(s.cultivar)+'</option>':'')+'</select>'+
+    (!sp?'<span class="hint">'+esc(tr('Choose the species first.','Välj arten först.','Kies eerst de soort.'))+'</span>':cvs.length?'':'<span class="hint">'+esc(tr('No cultivars entered under this species yet: type a name to add a new one.','Inga sorter angivna under den här arten än: skriv ett namn för att lägga till en ny.','Nog geen cultivars onder deze soort: typ een naam om een nieuwe toe te voegen.'))+'</span>')+'</label>';
+  if(has&&!known)h+='<div class="mpcvnew'+(s.cvNew?' ok':'')+'" role="'+(s.cvNew?'note':'alert')+'"><p>'+esc(cvQ(s.cultivar)+' '+tr('is not a cultivar of this species in the database.','är inte en sort av den här arten i databasen.','is geen cultivar van deze soort in de database.'))+'</p>'+
+    '<label class="ab-opt"><input type="checkbox" data-mpcvnew'+(s.cvNew?' checked':'')+(ro?' disabled':'')+'> <span>'+esc(tr('This is a new cultivar (check the spelling first)','Det här är en ny sort (kontrollera stavningen först)','Dit is een nieuwe cultivar (controleer eerst de spelling)'))+'</span></label></div>';
+  return h;
+}
 function mpSide(){
   const el=$('#mpSide');if(!el)return;const q=mpPlan(),s=MP.shapes.find(x=>x.id===MP.sel),ed=mpDrawOK();
   if(!q){el.innerHTML='';return}
@@ -112,7 +128,7 @@ function mpSide(){
     h+='<label class="f"><span class="fl">'+esc(tr('Name','Namn','Naam'))+'</span><input data-mp="name" type="text" maxlength="60" value="'+esc(s.name||'')+'"'+ro+'></label>';
     if(s.kind==='plant'||s.kind==='pline'){
       h+='<label class="f"><span class="fl">'+esc(tr('Species','Art','Soort'))+'</span><select data-mp="sid" data-spc'+ro+'><option value="">–</option>'+species.slice().sort(byName).map(x=>'<option value="'+esc(x.sid)+'"'+(x.sid===s.sid?' selected':'')+'>'+esc(dispName(x))+'</option>').join('')+'</select></label>'+
-        '<label class="f"><span class="fl">'+esc(tr('Cultivar','Sort','Cultivar'))+'</span><input data-mp="cultivar" type="text" maxlength="60" value="'+esc(s.cultivar||'')+'"'+ro+'></label>';
+        mpCvField(s,ro);
       if(s.kind==='plant'){const sp=mpSpread(Object.assign({},s,{spread:''}));
       h+='<label class="f"><span class="fl">'+esc(tr('Mature width (m)','Full bredd (m)','Volgroeide breedte (m)'))+'</span><input data-mp="spread" type="number" min="0.05" max="40" step="0.05" value="'+esc(s.spread||'')+'" placeholder="'+esc(sp?numTxt(sp):tr('unknown','okänd','onbekend'))+'"'+ro+'></label>'}
     }
@@ -198,6 +214,8 @@ function mpDraw(){
   if(!MP.hide.others)mpPlans(MP.pid).filter(x=>x.id!==MP.id&&x.status!=='archived').forEach(o=>(o.shapes||[]).filter(vis).forEach(s=>mpShapeLayer(s,false,true)));
   const linked=new Set(MP.shapes.map(x=>x.plantingId).filter(Boolean));
   if(!MP.hide.records)pjPlantings(MP.pid).filter(x=>!isEnc(x)&&!linked.has(x.id)).forEach(p=>{const pt=plPoint(p);if(!pt||!pt.own&&!pt.plan)return;
+    // 2.17.8 (Ruben 25 Dec): planted and planned records on the map get a name label when zoomed in (same levels as plants).
+    {const x=bySid.get(p.sid);if(x&&['dead','removed'].indexOf(p.status)<0)(MP.lblQ=MP.lblQ||[]).push({c:[pt.lng,pt.lat],txt:plTitle(p),short:dispName(x),cls:'mpplant',reg:{t:'dot',c:[pt.lng,pt.lat]},kind:'plant',sel:false})}
     L.circleMarker([pt.lat,pt.lng],{radius:4,color:'#1b5e20',weight:1.5,fillColor:'#fff',fillOpacity:1,interactive:true}).bindTooltip(plTitle(p)+' · '+tr('planted','planterad','geplant'),{direction:'top'}).addTo(MP.lay)});
   if(MP.view==='ill')mpShadows(MP.shapes.filter(vis));
   MP.shapes.filter(vis).forEach(s=>mpShapeLayer(s,s.id===MP.sel,false));
@@ -398,6 +416,8 @@ function mpChange(t){
   if(t.dataset.mpp){const k=t.dataset.mpp,v=k==='year'?(Number(t.value)||''):String(t.value||'').trim();if(k==='name'&&!v)return true;mpSaveMeta({[k]:v});return true}
   const s=MP.shapes.find(x=>x.id===MP.sel);if(!s||!mpCanEdit())return false;
   if(t.dataset.mpside!==undefined){mpSideLen(Number(t.dataset.mpside),Number(t.value));return true}
+  if(t.hasAttribute('data-mpcvnew')){mpPush();if(t.checked)s.cvNew=true;else delete s.cvNew;mpChanged();return true}
+  if(t.dataset.mp==='cultivar'){mpPush();const v=cvNorm(t.value);if(v)s.cultivar=v;else delete s.cultivar;delete s.cvNew;if(t.tagName==='SELECT')t.blur();mpChanged();return true}
   if(t.dataset.mp){const k=t.dataset.mp;mpPush();let v=t.value;if(MP_NUM.indexOf(k)>=0){v=Number(v);if(!(v>0))v=''}else v=String(v).trim();if(v==='')delete s[k];else s[k]=v;if(k==='sid'&&v){MP.lastSid=v;if(s.kind==='pline'){delete s.inrow;delete s.rowsp;mpLineDefaults(s)}}if(t.tagName==='SELECT')t.blur();mpChanged();return true}
   return false;
 }

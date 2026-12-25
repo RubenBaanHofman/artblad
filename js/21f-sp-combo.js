@@ -44,12 +44,12 @@ function spcShow(it){
 // The text shown in the field for the current value.
 function spcLabel(sel){
   const o=sel.selectedOptions&&sel.selectedOptions[0];if(!o||o.value==='')return '';
-  if(o.dataset.spcNew)return o.dataset.spcNew;
+  if(o.dataset.spcNew)return sel.dataset.spc==='cvnew'?cvQ(o.dataset.spcNew):o.dataset.spcNew;
   const x=typeof byRef==='function'?byRef(o.value):null;
   if(x&&x.latin){const s=x.parent||x,cm=commonName(s)||(s.m&&(s.m.en||s.m.sv))||'';return s.latin+(x.cv&&x!==s?' '+cvQ(x.cv):'')+(cm?' — '+cm:'')}
   return o.textContent.replace(/^ +/,'');
 }
-function spcPh(sel){return sel.dataset.spcPh||(sel.dataset.spcKind==='plant'?tr('Type a plant name','Skriv en växts namn','Typ een plantnaam'):tr('Type a name (Latin, English, Swedish, Dutch)','Skriv ett namn (latin, svenska, engelska, nederländska)','Typ een naam (Latijn, Nederlands, Engels, Zweeds)'))}
+function spcPh(sel){return sel.dataset.spcPh||(sel.dataset.spc==='cvnew'?tr('Type a cultivar name','Skriv ett sortnamn','Typ een cultivarnaam'):sel.dataset.spcKind==='plant'?tr('Type a plant name','Skriv en växts namn','Typ een plantnaam'):tr('Type a name (Latin, English, Swedish, Dutch)','Skriv ett namn (latin, svenska, engelska, nederländska)','Typ een naam (Latijn, Nederlands, Engels, Zweeds)'))}
 function spcSync(sel){
   const w=sel._spc;if(!w)return;const i=w.input;i.placeholder=spcPh(sel);
   i.disabled=SPC_DIS?SPC_DIS.get.call(sel):sel.hasAttribute('disabled');
@@ -72,6 +72,10 @@ async function spcGbifFetch(sel,latin){
 }
 const SPC_RANKS=['SPECIES','SUBSPECIES','VARIETY','FORM','HYBRID'];
 function spcNewHTML(sel,w,q,hits){
+  // 2.17.7: data-spc="cvnew" (cultivar of the chosen species): a typed name that is not one of its cultivars can be
+  // used as a NEW cultivar; the side panel then asks to confirm it (Ruben 25 Dec).
+  if(sel.dataset.spc==='cvnew'){const n=cvNorm(q);if(!n||hits.some(it=>cvKey(it.v)===cvKey(n)))return '';
+    return '<button type="button" role="option" id="'+w.id+'onew" class="spc-new" data-spcnew="'+esc(n)+'"><span>'+esc(tr('New cultivar: ','Ny sort: ','Nieuwe cultivar: '))+'<b>'+esc(cvQ(n))+'</b></span><small>'+esc(tr('not a cultivar of this species in the database yet','ännu inte en sort av den här arten i databasen','nog geen cultivar van deze soort in de database'))+'</small></button>'}
   const nl=sel.dataset.spc==='new'&&q?spcLatin(q):null;if(!nl||bySid.get(nl.sid)||hits.some(it=>it.x&&it.x.latin&&spcNorm(it.x.latin)===spcNorm(nl.latin)))return '';
   const g=spcGbif(nl.latin),btn=(latin,lead,note)=>'<button type="button" role="option" id="'+w.id+'onew" class="spc-new" data-spcnew="'+esc(latin)+'"><span>'+esc(lead)+'<i>'+esc(latin)+'</i></span><small>'+esc(note)+'</small></button>';
   const later=tr('Saved now; Artie fills in the sheet later','Sparas nu; Artie fyller i bladet senare','Nu opgeslagen; Artie vult het blad later in');
@@ -96,7 +100,10 @@ function spcOpen(sel,q){
 }
 function spcMark(sel,scroll){const w=sel._spc,bs=[...w.list.querySelectorAll('[role=option]')];bs.forEach((b,k)=>b.classList.toggle('act',k===w.act));const a=bs[w.act];w.input.setAttribute('aria-activedescendant',a?a.id:'');if(a&&scroll!==false)a.scrollIntoView({block:'nearest'})}
 function spcPick(sel,b){
-  if(b.dataset.spcnew){
+  if(b.dataset.spcnew&&sel.dataset.spc==='cvnew'){
+    [...sel.querySelectorAll('option[data-spc-new]')].forEach(o=>o.remove());
+    const o=document.createElement('option');o.value=b.dataset.spcnew;o.textContent=b.dataset.spcnew;o.dataset.spcNew=b.dataset.spcnew;sel.appendChild(o);SPC_VAL.set.call(sel,o.value);
+  }else if(b.dataset.spcnew){
     const a=spcLatin(b.dataset.spcnew);if(!a)return;
     [...sel.querySelectorAll('option[data-spc-new]')].forEach(o=>o.remove());
     const o=document.createElement('option');o.value=a.sid;o.textContent=a.latin;o.dataset.spcNew=a.latin;sel.appendChild(o);SPC_VAL.set.call(sel,a.sid);

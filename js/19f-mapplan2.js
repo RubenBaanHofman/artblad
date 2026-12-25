@@ -100,7 +100,10 @@ function mpShapeLayer(s,sel,other){
   const grp=L.layerGroup(),hit=[];const add=(ly,click)=>{ly.addTo(grp);if(click!==false&&st.interactive)hit.push(ly);return ly};
   // 2.17.7: labels are queued with the shape they belong to and placed together afterwards (mpLblDraw), so they never
   // overlap each other and stay inside their own shape where the shape is big enough (Ruben, 25 Dec).
-  const label=(c,txt,cls,reg)=>{if(!other&&txt)(MP.lblQ=MP.lblQ||[]).push({c,txt:String(txt),cls:cls||'',reg:reg||null,kind:s.kind})};
+  // 2.17.7: each label has a level (MP_LBL): zone names always, other names and lengths from MP_LBL.names, plant
+  // species alone from MP_LBL.sp, with cultivar and count from MP_LBL.full (metres per screen pixel). The selected
+  // shape always shows its full label.
+  const label=(c,txt,cls,reg,short)=>{if(!other&&txt)(MP.lblQ=MP.lblQ||[]).push({c,txt:String(txt),short:short?String(short):'',cls:cls||'',reg:reg||null,kind:s.kind,sel:!!sel})};
   if(k.g==='Polygon'&&pts.length>2){add(L.polygon(pts.map(mpLat),st));if(s.name)label(mpInner(pts),s.name,'',{t:'poly',pts})}
   else if(s.kind==='pline'&&pts.length>1){
     const w=mpLineW(s),P=pts.map(mpXY),col=bad?'#d32f2f':ill?'#b89262':'#7cb342';
@@ -110,7 +113,7 @@ function mpShapeLayer(s,sel,other){
       add(L.polyline(R.map(v=>mpLat(mpLL(v.x,v.y))),{color:planted?c:'#5d8a1f',weight:sel?2.5:1.5,opacity:other?.3:.9,dashArray:planted?null:'4 3',interactive:false}),false);
       const inrow=Number(s.inrow)||.3,px=inrow/mpMpp();
       if(!other&&px>=5)mpAlong(R,inrow,600).forEach(v=>L.circleMarker(mpLat(mpLL(v.x,v.y)),{radius:Math.max(2,Math.min(7,px*.35)),color:c,weight:1,fillColor:c,fillOpacity:planted?.9:.35,interactive:false}).addTo(grp))}
-    label(mpMid(pts),mpAbbr(s)+' · '+mpLineCount(s),'mpplant',{t:'strip',pts,w})}
+    label(mpMid(pts),mpAbbr(s)+' · '+mpLineCount(s),'mpplant',{t:'strip',pts,w},mpAbbrShort(s))}
   else if(s.kind==='path'&&pts.length>1){const w=Number(s.width)||1;
     add(L.polyline(pts.map(mpLat),{color:ill?'#9e9170':'#b3a57c',weight:mpPx(w)+2,opacity:other?.2:1,lineCap:'round',lineJoin:'round',interactive:st.interactive,bubblingMouseEvents:false}));
     add(L.polyline(pts.map(mpLat),{color:ill?'#ddd2b4':'#e8e0c8',weight:mpPx(w),opacity:other?.2:1,lineCap:'round',lineJoin:'round',interactive:st.interactive,bubblingMouseEvents:false}))}
@@ -122,7 +125,7 @@ function mpShapeLayer(s,sel,other){
       if(!other&&r){const v=mpXY(pts[0]),hl=mpLL(v.x-r*.12,v.y-r*.12);L.circle(mpLat(hl),{radius:r*.28,stroke:false,fillColor:'#ffffff',fillOpacity:.13,interactive:false}).addTo(grp)}}
     else add(L.circle(c,Object.assign({},st,{radius:r?r/2:.25,color:col,fillColor:col,fillOpacity:other?.03:.12,dashArray:guess||!r||!s.spread&&!mpSpCm(s.sid,'spread')?'4 4':null})));
     add(L.circleMarker(c,{radius:3,color:col,weight:1,fillColor:col,fillOpacity:1,interactive:st.interactive,bubblingMouseEvents:false}));
-    if(!other&&MP.map.getZoom()>=20)label(pts[0],mpAbbr(s),'mpplant',r?{t:'circle',c:pts[0],r:r/2}:{t:'dot',c:pts[0]})}
+    if(!other)label(pts[0],mpAbbr(s),'mpplant',r?{t:'circle',c:pts[0],r:r/2}:{t:'dot',c:pts[0]},mpAbbrShort(s))}
   else if(s.kind==='note'&&pts[0]){add(L.marker(mpLat(pts[0]),{icon:L.divIcon({className:'mpnoteic',html:'<span>✎ '+esc(String(s.text||s.name||'').slice(0,40))+'</span>',iconSize:null}),interactive:st.interactive,bubblingMouseEvents:false}))}
   if(!other)hit.forEach(ly=>ly.on('mousedown',e=>mpShapeDown(e,s.id)));
   grp.addTo(MP.lay);
@@ -141,8 +144,8 @@ function mpLblInReg(b,reg){
   return !reg.P.some(q=>q.x>b.x0&&q.x<b.x1&&q.y>b.y0&&q.y<b.y1);
 }
 function mpLblArea(reg){if(!reg)return Infinity;if(reg.t==='circle')return Math.PI*reg.r*reg.r;let a=0;const P=reg.P;for(let i=0,j=P.length-1;i<P.length;j=i++)a+=P[j].x*P[i].y-P[i].x*P[j].y;return Math.abs(a/2)}
-function mpLblSolve(items,gap,un){
-  gap=gap||0;un=un||1;const placed=[],res=new Array(items.length).fill(null);
+function mpLblSolve(items,gap,un,block){
+  gap=gap||0;un=un||1;const placed=(block||[]).slice(),res=new Array(items.length).fill(null);
   const hit=b=>placed.some(o=>b.x0<o.x1+gap&&b.x1>o.x0-gap&&b.y0<o.y1+gap&&b.y1>o.y0-gap);
   const order=items.map((it,i)=>i).sort((a,b)=>mpLblArea(items[a].reg)-mpLblArea(items[b].reg));
   // Phase 0: every label inside its own region (smallest regions first). Phase 1: what is still unplaced goes next to its
@@ -171,9 +174,14 @@ function mpLblW(txt,px,italic,family,bold){
   catch(e){return txt.length*px*(bold?.62:.56)}
 }
 // Place and draw the queued screen labels (called at the end of mpDraw).
+// Label levels by scale (metres per screen pixel; at 0.03 a metre is about 33 px, at 0.011 ten centimetres are 9 px).
+const MP_LBL={names:0.06,sp:0.02,full:0.013};
 function mpLblDraw(){
-  const m=MP.map,q=MP.lblQ||[];MP.lblQ=[];if(!m||!q.length)return;
-  const px=c=>m.latLngToContainerPoint(mpLat(c)),mpp=mpMpp();let ff='';try{ff=getComputedStyle(m.getContainer()).fontFamily}catch(e){}
+  const m=MP.map,q0=MP.lblQ||[];MP.lblQ=[];if(!m||!q0.length)return;
+  const px=c=>m.latLngToContainerPoint(mpLat(c)),mpp=mpMpp();
+  const plantK=k=>k==='plant'||k==='pline';
+  const q=q0.filter(l=>l.sel||(l.kind==='zone'?true:plantK(l.kind)?mpp<=MP_LBL.sp:mpp<=MP_LBL.names)).map(l=>plantK(l.kind)&&!l.sel&&mpp>MP_LBL.full&&l.short?Object.assign({},l,{txt:l.short}):l);
+  if(!q.length)return;let ff='';try{ff=getComputedStyle(m.getContainer()).fontFamily}catch(e){}
   const items=q.map(l=>{const a=px(l.c),it={x:a.x,y:a.y,reg:null,dot:false,sizes:[]};const g=l.reg;
     if(g&&g.t==='circle'){const r=g.r/mpp;if(r>=10){it.reg={t:'circle',x:a.x,y:a.y,r};it.dot=true}else it.dot=true}
     else if(g&&g.t==='dot')it.dot=true;
@@ -182,9 +190,15 @@ function mpLblDraw(){
       it.reg={t:'poly',P:Lf.concat(R).map(v=>{const p=px(mpLL(v.x,v.y));return{x:p.x,y:p.y}})};it.span=Math.max(...g.pts.map(c=>Math.hypot(px(c).x-a.x,px(c).y-a.y)),20)}
     const it2=/mpplant/.test(l.cls);
     // full size, smaller, then shortened text: the label shrinks before it is left out (measured in the map's own font)
-    [[12,l.txt],[10,l.txt],[10,l.txt.length>9?l.txt.slice(0,8)+'…':null]].forEach(([f,t])=>{if(t)it.sizes.push([mpLblW(t,f,it2,ff)+(f<12?7:9),f+5,{f,t}])});
+    const sh=l.short&&l.short!==l.txt?l.short:null;
+    [[12,l.txt],[10,l.txt],[12,sh],[10,sh],[10,(sh||l.txt).length>9?(sh||l.txt).slice(0,8)+'…':null]].forEach(([f,t])=>{if(t)it.sizes.push([mpLblW(t,f,it2,ff)+(f<12?7:9),f+5,{f,t}])});
     return it});
-  const res=mpLblSolve(items,1);
+  // The selected shape's side lengths and corner handles (drawn by mpHandles) are kept clear too.
+  const block=[],sel=MP.shapes.find(x=>x.id===MP.sel);
+  if(sel&&!MP.hide[sel.kind]&&MPK[sel.kind]&&MPK[sel.kind].g!=='Point'){const P=mpPts(sel),closed=MPK[sel.kind].g==='Polygon',n=closed?P.length:P.length-1;
+    for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%P.length],c=px([(a[0]+b[0])/2,(a[1]+b[1])/2]),w=mpLblW(mpM(mpDist(a,b)),11,false,ff)+10;block.push({x0:c.x-w/2,x1:c.x+w/2,y0:c.y-9,y1:c.y+9})}
+    P.forEach(v=>{const c=px(v);block.push({x0:c.x-8,x1:c.x+8,y0:c.y-8,y1:c.y+8})})}
+  const res=mpLblSolve(items,1,1,block);
   res.forEach((r,i)=>{if(!r)return;const l=q[i],ll=m.containerPointToLatLng([r.x,r.y]);
     L.marker(ll,{icon:L.divIcon({className:'mplbl'+(l.cls?' '+l.cls:'')+(r.k.f<12?' mpsm':''),html:'<span>'+esc(r.k.t)+'</span>',iconSize:null}),interactive:false}).addTo(MP.lay)});
 }
@@ -224,6 +238,8 @@ function mpRepeatHTML(s){
 async function mpLog(s){
   const q=mpPlan(),p=pjActive(),x=bySid.get(s.sid);if(!q||!p)return;
   if(!x){toast(tr('Choose the species first.','Välj arten först.','Kies eerst de soort.'),'err');return}
+  // 2.17.7: a new cultivar must be confirmed before it is logged as planted (it becomes a cultivar of the species).
+  if(s.cultivar&&!s.cvNew&&!x.cvs.some(c=>cvKey(c.cv)===cvKey(s.cultivar))){toast(tr('Confirm the new cultivar first (tick the box in the panel), or choose one from the list.','Bekräfta den nya sorten först (kryssa i rutan i panelen), eller välj en ur listan.','Bevestig eerst de nieuwe cultivar (vink het vakje in het paneel aan), of kies er een uit de lijst.'),'err');return}
   const c=mpRep(s),doc={sid:s.sid,latin:x.latin,project:q.project,date:today(),count:s.kind==='plant'?1:mpLineCount(s),source:'',status:'alive',notes:'',checks:[],createdAt:Date.now(),
     lat:Math.round(c[1]*1e7)/1e7,lng:Math.round(c[0]*1e7)/1e7,plan:{id:q.id,shape:s.id}};
   if(s.cultivar)doc.cultivar=s.cultivar;if(s.kind==='pline')doc.geo={type:'LineString',coordinates:mpPts(s)};
