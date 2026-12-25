@@ -180,7 +180,7 @@ function abCalRows(g){
     const pl=plPlaceName(p);if(pl)r.places.add(pl);if(p.status!=='planned')r.planned=false});
   return [...by.values()].sort((a,b)=>layerRank(a.s)-layerRank(b.s)||a.name.localeCompare(b.name,state.lang||'sv'));
 }
-const abCalMonths=(x,k)=>[].concat((x.m||{})[k]||[]).map(Number).filter(n=>n>=1&&n<=12);
+const abCalMonths=(x,k)=>calMo(x.m||{},k).map(Number).filter(n=>n>=1&&n<=12); // 2.18.0: Plant = all sowing/planting months
 const abMonName=i=>tr(MONTHS_EN[i],MONTHS_SV[i],MONTHS_NL[i]);
 function abCalHTML(g){
   const rows=abCalRows(g),mo=new Date().getMonth(),act=AB_CAL.act,K=AB_CALK.filter(k=>act==='all'||act===k[1]);
@@ -190,18 +190,20 @@ function abCalHTML(g){
   // "Now:" from the current month, per activity (words, so colour is never the only cue)
   // 2.17.7: the "Plant" part of "Now:" leaves out species that are only planted (nothing planned or in a plan still to plant).
   const now=AB_CALK.map(k=>{const n=k[0]==='cal1'?abPlantNowNames(g,rows,mo+1):rows.filter(r=>abCalMonths(r.x,k[0]).indexOf(mo+1)>=0).map(r=>r.name);return n.length?lab(k)+': '+n.join(', '):''}).filter(Boolean);
+  {const sow=abSowNowText(g);if(sow)now.unshift(sow)} // 2.18.0
   const nowTxt=now.length?now.join(' · '):tr('Nothing in your garden this month','Inget i din trädgård den här månaden','Niets in je tuin deze maand');
   const ML=(state.lang==='sv'?MON_SV:state.lang==='nl'?MON_NL:MONTH_NAMES).map(x=>String(x).charAt(0).toUpperCase());
   const head='<div class="ab-cal-row ab-cal-head" aria-hidden="true"><span class="ab-cal-name"></span>'+ML.map((m,i)=>'<span class="ab-cal-m'+(i===mo?' now':'')+'">'+esc(m)+'</span>').join('')+'</div>';
   const body=rows.map(r=>{
     const cells=ML.map((_,i)=>{const on=K.filter(k=>abCalMonths(r.x,k[0]).indexOf(i+1)>=0);
-      return '<span class="ab-cal-c'+(i===mo?' now':'')+'" role="img" aria-label="'+esc(abMonName(i)+': '+(on.length?on.map(lab).join(', '):tr('nothing','inget','niets')))+'">'+K.map(k=>'<i class="'+(on.indexOf(k)>=0?'cal-'+k[1]:'')+'"></i>').join('')+'</span>'}).join('');
+      return '<span class="ab-cal-c'+(i===mo?' now':'')+'" role="img" aria-label="'+esc(abMonName(i)+': '+(on.length?on.map(lab).join(', '):tr('nothing','inget','niets')))+'">'+K.map(k=>k[0]==='cal1'&&on.indexOf(k)>=0&&sowAny(r.x.m)?'<i class="sowi">'+sowSegs(r.x.m,i+1)+'</i>':'<i class="'+(on.indexOf(k)>=0?'cal-'+k[1]:'')+'"></i>').join('')+'</span>'}).join('');
     const sub=[[...r.places].slice(0,2).join(', ')+(r.places.size>2?' +'+(r.places.size-2):''),r.planned?tr('planned','planerad','gepland'):''].filter(Boolean).join(' · ');
     return '<div class="ab-cal-row" data-act="ab-calrow" data-ref="'+esc(r.x.ref||r.x.sid)+'"><a class="ab-cal-name" href="#s-'+esc(r.x.ref||r.x.sid)+'"><b>'+esc(r.name)+'</b><span>'+esc(sub)+'</span></a>'+cells+'</div>'}).join('');
   const legend='<div class="ab-cal-legend">'+AB_CALK.map(k=>'<span><span class="ab-cal-sw cal-'+k[1]+'"></span>'+esc(lab(k))+'</span>').join('')+
-    '<span>'+esc(tr('Dark column = now (','Mörk kolumn = nu (','Donkere kolom = nu (')+abMonName(mo)+tr('). Months from the species sheets.','). Månader från artbladen.','). Maanden uit de soortbladen.'))+'</span></div>';
+    (rows.some(r=>sowAny(r.x.m))?'<span class="sowlg">'+SOW_K.map(x=>'<span><b class="sk sk-'+x[1]+'"></b>'+esc(sowLab(x[1]))+'</span>').join('')+'</span>':'')+
+    '<span>'+esc(tr('Dark column = now (','Mörk kolumn = nu (','Donkere kolom = nu (')+abMonName(mo)+tr('). Months from the species sheets.','). Månader från artbladen.','). Maanden uit de soortbladen.'))+' '+esc(tr('Plant = any of sowing indoors, planting out or sowing outdoors; the months may come from another region.','Plantera = förodling inomhus, utplantering eller direktsådd; månaderna kan gälla en annan region.','Planten = binnen voorzaaien, uitplanten of buiten zaaien; de maanden kunnen uit een andere regio komen.'))+'</span></div>';
   return '<section class="ab-card ab-cal" aria-labelledby="abCalH"><div class="ab-cal-top"><h2 id="abCalH" class="ab-card-title">'+esc(tr('Garden calendar','Trädgårdskalender','Tuinkalender'))+'</h2><span class="ab-note">'+rows.length+' '+(rows.length===1?tr('species','art','soort'):tr('species','arter','soorten'))+'</span></div>'+
-    (rows.length?chips+'<p class="ab-cal-now"><b>'+esc(tr('Now','Nu','Nu'))+':</b> '+esc(nowTxt)+'</p><div class="ab-cal-grid act-'+act+'">'+head+body+'</div>'+legend
+    (rows.length||abDueList(g).length?chips+'<p class="ab-cal-now"><b>'+esc(tr('Now','Nu','Nu'))+':</b> '+esc(nowTxt)+'</p>'+abSowHTML(g,rows)+(rows.length?'<div class="ab-cal-grid act-'+act+'">'+head+body+'</div>'+legend:'')
       :'<p class="ab-note">'+esc(tr('Add plants to the garden to see their months here.','Lägg till växter i trädgården för att se deras månader här.','Voeg planten aan de tuin toe om hun maanden hier te zien.'))+'</p>')+'</section>';
 }
 

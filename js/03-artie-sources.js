@@ -46,6 +46,8 @@ function addSources(base,ents,keep){
         if(!isEmpty(base[k])){const b=rngVal(base,k);if(!sameVal(b,mine))diff.push({k,v:mine,by:e.by,people:true});return}
         if(had[k]&&!sameVal(had[k].v,mine))diff.push({k,v:had[k].v,by:had[k].by,people:false});
         had[k]={v:mine,by:e.by};m[k]=v;if(isRngObj(mine))m[RNG[k]]=mine.min;else delete m[RNG[k]];from[k]=[e.by];return}
+      if(d.t==='frost'){const n=fcNorm(v);if(!n)return;if(!isEmpty(base[k])){if(!sameVal(fcNorm(base[k]),n))diff.push({k,v:n,by:e.by,people:true});return}
+        if(had[k]&&!sameVal(had[k].v,n))diff.push({k,v:had[k].v,by:had[k].by,people:false});had[k]={v:n,by:e.by};m[k]=n;from[k]=[e.by];return}
       const tag=()=>{(from[k]=from[k]||[]);if(from[k].indexOf(e.by)<0)from[k].push(e.by)};
       if(d.t==='text'&&d.cat){const p=m[k]?m[k].split(' · '):[];if(p.indexOf(v)<0){p.push(v);m[k]=p.join(' · ');tag()}return}
       if(!isEmpty(base[k])){if(!sameVal(base[k],v)&&!NOCONF[k])diff.push({k,v,by:e.by,people:true});return}

@@ -6,6 +6,7 @@ const MON_SV=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov',
 const MON_NL=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
 function vtl(d,v,form,lang,m){
   if(d&&RNG[d.k]&&m&&rngLo(m,d.k)!=null)return fmtRng(d.k,rngVal(m,d.k),unitOf(d,form)); // 2.17.8
+  if(d&&d.t==='frost')return fcText(v); // 2.18.0
   const pick=o=>lang==='sv'?o.sv:lang==='en'?o.en:lang==='nl'?nl(o.en):o.en+' / '+o.sv;
   if(Array.isArray(v)){
     if(d.t==='cal')return v.slice().sort((a,b)=>a-b).map(n=>lang==='sv'?MON_SV[n-1]:lang==='nl'?MON_NL[n-1]:MONTH_NAMES[n-1]).join(', ');
@@ -54,8 +55,8 @@ function sheetCardHTML(s,lang,src,z){
   const size=esc(fmtSize(m.height,m.spread));
   const nat=esc(fmtSize(m.nativeH,m.nativeW));
   const pv=provenOf(s),zones=[m.usda&&'USDA '+esc(m.usda),m.szone&&'SE '+esc(m.szone),m.rhs&&'RHS '+esc(m.rhs)].filter(Boolean).join(' · ');
-  const calRows=['cal1','cal2','cal3','cal4'].filter(k=>(m[k]||[]).length);
-  const wheel=calRows.length?'<div class="pwh">'+yearWheel(s,0,true)+'<div class="pwl">'+calRows.map(k=>'<span><i style="background:'+CAL_COL[k]+'"></i>'+L(CAL_LAB[k][s.form][0],CAL_LAB[k][s.form][1])+': '+esc(monthsTxt(m[k],lang==='both'?'en':lang))+'</span>').join('')+'</div></div>':'';
+  const calRows=['cal1','cal2','cal3','cal4'].filter(k=>calMo(m,k).length);
+  const wheel=calRows.length?'<div class="pwh">'+yearWheel(s,0,true)+'<div class="pwl">'+calRows.map(k=>'<span><i style="background:'+CAL_COL[k]+'"></i>'+L(CAL_LAB[k][s.form][0],CAL_LAB[k][s.form][1])+': '+esc(k==='cal1'&&sowAny(m)?sowTxt(m,n=>monthsTxt([n],lang==='both'?'en':lang)):monthsTxt(m[k],lang==='both'?'en':lang))+'</span>').join('')+'</div></div>':'';
   const planted=s.plantings&&s.plantings.length?esc(plSummary(s.plantings).replace(/^[^:]*: /,'')):'';
   const blocks=[
    ['Origin','Ursprung',P(REGIONS,'region')+KV('Native size','Naturlig storlek',nat)+KV('Habitat','Miljö',T('habitat'))+P(SUCC,'succession')+KV('Notes','Anm.',T('range'))],
@@ -76,9 +77,9 @@ function sheetCardHTML(s,lang,src,z){
 function sheetList(s,lang,src){
   const m=s.m,w=s.form==='w',L=(en,sv)=>esc(lang==='sv'?sv:lang==='en'?en:lang==='nl'?nl(en):en+' · '+sv);
   const skip=['en','sv','nl','cultivar','status','photo','type','verdict','invasive','family'];
-  const secs=SEC.map(sec=>{const rows=sec.f.filter(d=>(!d.only||d.only===s.form)&&skip.indexOf(d.k)<0&&!d.minOf&&!isEmpty(m[d.k])).map(d=>{
+  const secs=SEC.map(sec=>{const rows=sec.f.filter(d=>(!d.only||d.only===s.form)&&skip.indexOf(d.k)<0&&!d.minOf&&!d.sowOf&&(d.k==='cal1'?calMo(m,'cal1').length:!isEmpty(m[d.k]))).map(d=>{
       const lab=d.t==='cal'?CAL_LAB[d.k][s.form]:[d.en,d.sv||d.en];
-      return '<div><u>'+L(lab[0],lab[1])+':</u> '+esc(vtl(d,m[d.k],s.form,lang,m))+'</div>'}).join('');
+      return '<div><u>'+L(lab[0],lab[1])+':</u> '+esc(d.k==='calRef'?calRefsTxt(s).replace(/^[^:]*: /,''):d.k==='cal1'&&sowAny(m)?sowTxt(m,n=>vtl(d,[n],s.form,lang)):vtl(d,m[d.k],s.form,lang,m))+'</div>'}).join('');
     return rows?'<h5>'+L(sec.en,sec.sv)+'</h5>'+rows:''}).join('');
   return '<section class="acs sl'+(w?'':' herb')+'">'+sheetHead(s,lang,src)+'<div class="lst">'+(secs||'<span class="none">'+L('Nothing recorded yet.','Inget registrerat ännu.')+'</span>')+'</div>'+
     '<div class="ft"><span>'+L('Only filled-in facts are shown.','Endast ifyllda uppgifter visas.')+'</span><span>'+L('Updated','Uppdaterad')+' '+esc(s.updatedDate||'')+'</span></div></section>';
@@ -101,7 +102,7 @@ function sheetFront(s,lang,src){
   const types=w?TYPES_W:TYPES_H, ent=s.entries.length;
   const pic=s.cover&&src(s.cover)?'<img src="'+src(s.cover)+'" alt="">':'Photo<br>Foto';
   const dd=(n,max)=>{let h='';for(let i=1;i<=max;i++)h+='<i'+(i<=n?' class="on"':'')+'></i>';return '<span class="dd">'+h+'</span>'};
-  const mo=k=>'<u'+(fcv[k]?' class="cvi"':'')+'>'+L(CAL_LAB[k][s.form][0],CAL_LAB[k][s.form][1])+st(k)+'</u>'+MONTHS.map((_,i)=>'<span class="mo'+((m[k]||[]).indexOf(i+1)>=0?' on':'')+'"></span>').join('');
+  const mo=k=>'<u'+(fcv[k]?' class="cvi"':'')+'>'+L(CAL_LAB[k][s.form][0],CAL_LAB[k][s.form][1])+st(k)+'</u>'+MONTHS.map((_,i)=>{const sg=k==='cal1'&&sowAny(m)?sowSegs(m,i+1):'';return sg?'<span class="mo on sowp">'+sg+'</span>':'<span class="mo'+(calMo(m,k).indexOf(i+1)>=0?' on':'')+'"></span>'}).join('');
   const ocr=SEC[1].f;
   const b1='<div class="bx">'+H('1 Origin & native form','Ursprung')+
     LR('Region','Region',G('region',REGIONS,3))+LR('Succession','Succession',G('succession',SUCC,3))+
@@ -119,7 +120,7 @@ function sheetFront(s,lang,src){
   const calL='<div class="mt"><span></span>'+MONTHS.map(x=>'<span class="mh">'+x+'</span>').join('')+['cal1','cal2','cal3','cal4'].map(mo).join('')+'</div>';
   const calR='<div style="display:flex;flex-direction:column;gap:.7mm;min-width:0">'+LR('Propagate','Förökning',G('prop',w?PROP_W:PROP_H,3))+
     (w?LR('Pollination','Pollinering',G('poll',POLL,3)):LR('Sowing','Sådd',G('sowing',SOWING,4)))+
-    '<div class="two">'+LR('Effort','Insats',G('effort',EFFORT,3))+LR('Establish','Etablering',G('estab',ESTAB,2))+'</div>'+F('Watch-outs','Att se upp med',(m.watch==null?m.watch:m.watch+st('watch')))+'</div>';
+    '<div class="two">'+LR('Effort','Insats',G('effort',EFFORT,3))+LR('Establish','Etablering',G('estab',ESTAB,2))+'</div>'+(w||!fcOf(s)?'':F('By last frost','Efter sista frost',fcText(m.frostCal)+st('frostCal')))+F('Watch-outs','Att se upp med',(m.watch==null?m.watch:m.watch+st('watch')))+'</div>';
   const b4='<div class="bx">'+H('4 Calendar & propagation','Kalender & förökning')+'<div class="calbx">'+calL+calR+'</div></div>';
   const b5='<div class="bx">'+H('5 Uses','Användning')+G('uses',w?USES_W:USES_H,3)+LR('Edibility','Ätlighet','<span class="c'+(m.edibility===0?' on':'')+'"><i></i><span class="t">'+L('No','Nej')+'</span></span>'+dd(m.edibility||0,5))+LR('Yield','Skörd',G('yield',YIELD,3))+F('Edible part / notes','Ätlig del',m.edible)+'</div>';
   const b6='<div class="bx">'+H('6 Ecosystem functions','Ekosystemfunktioner')+G('eco',w?ECO_W:ECO_H,2)+F('Notes','Anteckningar',(m.ecoNotes==null?m.ecoNotes:m.ecoNotes+st('ecoNotes')))+'</div>';

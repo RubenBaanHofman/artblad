@@ -218,7 +218,7 @@ function pjSiteValsHTML(p,ed){
     :'<p class="muted" style="margin:0">'+esc(has?tr('Not looked up yet.','Inte hämtat ännu.','Nog niet opgezocht.'):tr('Save a site point first (Edit name and site).','Spara en platspunkt först (Redigera namn och plats).','Sla eerst een locatie op (Naam en locatie bewerken).'))+'</p>';
   h+='<p class="muted" style="font-size:13px;margin:6px 0 0">'+esc(tr('The site point itself stays private to the project. These derived values are what may be compared with other growers later, never the point.','Själva platspunkten stannar inom projektet. De här härledda värdena är vad som senare kan jämföras med andra odlare, aldrig punkten.','De locatie zelf blijft binnen het project. Deze afgeleide waarden kunnen later met andere kwekers worden vergeleken, nooit de locatie zelf.'))+'</p>';
   if(siteBusy.pid===p.id)h+='<p class="admwarn" style="margin:6px 0 0">'+esc(siteBusy.msg)+'</p>';
-  h+=ownLowsHTML(p,ed)+pjManHTML(p,ed);
+  h+=ownLowsHTML(p,ed)+pjManHTML(p,ed)+gFrostSetHTML(p,ed);
   if(ed&&has)h+='<div class="acts" style="margin-top:8px"><button type="button" class="btn sm" data-act="pj-site-look"'+(siteBusy.pid?' disabled':'')+'>'+esc(v?tr('Look up again','Hämta igen','Opnieuw opzoeken'):tr('Look up site values (1–2 min)','Hämta platsvärden (1–2 min)','Locatiewaarden opzoeken (1–2 min)'))+'</button></div>';
   return h;
 }

@@ -21,7 +21,7 @@ function cardHTML(s){
    ['Origin','Ursprung',P(REGIONS,'region')+KV('Native size','Naturlig storlek',nat,['nativeH','nativeW'])+KV('Habitat','Miljö',T('habitat'),'habitat')+P(SUCC,'succession')+KV('Notes','Anm.',T('range'),'range')],
    ['Size & form','Storlek & form',P(O('annual:Can be grown as an annual:Kan odlas som ettårig'),'asAnnual')+KV('Size','Storlek',size,['height','spread'])+KV('Spacing','Avstånd',m.spacing!=null?N('spacing'):'','spacing')+P(w?CROWN:HABIT,w?'crown':'habit')+P(w?ROOTS_W:ROOTS_H,'roots')+P(w?LEAF:DORM,w?'leaf':'dormant')+KV('Lifespan','Livslängd',N('lifespan'),'lifespan')+KV(w?'First yield':'Sow→harvest',w?'Första skörd':'Sådd→skörd',w?N('firstYield'):N('sowHarvest'),['firstYield','sowHarvest'])+KV('Product','Produkt',T('product'),'product')],
    ['Site','Plats',(pv?KV('Proven hardy','Bevisat härdig',esc(provenTxt(pv))):'')+(sv?KV('Summers','Somrar',esc(summerTxt(sv))):'')+P(LIGHT,'light')+(m.moist?KV('Moisture','Fukt',dots(m.moist,5)+' <em>'+L('dry→wet','torr→blöt').replace(/<[^>]+>/g,'')+'</em>','moist'):'')+P(SOIL,'soil')+P(PH,'ph')+P(TOL,'tol')+KV('Zones','Zoner',[m.usda&&'USDA '+esc(m.usda),m.szone&&'SE '+esc(m.szone),m.rhs&&'RHS '+esc(m.rhs)].filter(Boolean).join(' · '),['usda','szone','rhs'])],
-   ['Calendar & care','Kalender & skötsel',yearWheel(s)+(()=>{const rows=['cal1','cal2','cal3','cal4'].filter(k=>(m[k]||[]).length);if(!rows.length)return '';return rows.map(k=>'<div class="fl" style="margin-top:4px">'+L(CAL_LAB[k][s.form][0],CAL_LAB[k][s.form][1])+'</div><div class="cal'+(inh(k)?' inh':'')+'">'+MONTHS.map((x,i)=>'<span class="'+(m[k].indexOf(i+1)>=0?'on':'')+'">'+x+'</span>').join('')+'</div>').join('')})()+P(w?PROP_W:PROP_H,'prop')+P(w?POLL:SOWING,w?'poll':'sowing')+P(EFFORT,'effort')+P(ESTAB,'estab')+KV('Watch-outs','Se upp',T('watch'),'watch')],
+   ['Calendar & care','Kalender & skötsel',yearWheel(s)+(()=>{const rows=['cal1','cal2','cal3','cal4'].filter(k=>calMo(m,k).length);if(!rows.length)return '';return rows.map(k=>'<div class="fl" style="margin-top:4px">'+L(CAL_LAB[k][s.form][0],CAL_LAB[k][s.form][1])+'</div><div class="cal'+(inh(k)?' inh':'')+'">'+MONTHS.map((x,i)=>{const sg=k==='cal1'&&sowAny(m)?sowSegs(m,i+1):'';return sg?'<span class="on sow" title="'+esc(sowKinds(m,i+1).map(sowLab).join(', '))+'">'+sg+'<em>'+x+'</em></span>':'<span class="'+(calMo(m,k).indexOf(i+1)>=0?'on':'')+'">'+x+'</span>'}).join('')+'</div>'+(k==='cal1'?sowLegendHTML(m):'')).join('')+calNoteHTML(s)})()+fcSheetHTML(s)+P(w?PROP_W:PROP_H,'prop')+P(w?POLL:SOWING,w?'poll':'sowing')+P(EFFORT,'effort')+P(ESTAB,'estab')+KV('Watch-outs','Se upp',T('watch'),'watch')],
    ['Uses','Användning',P(w?USES_W:USES_H,'uses')+P(YIELD,'yield')+KV('Edibility','Ätlighet',isEmpty(m.edibility)?'':Number(m.edibility)===0?L('Inedible','Oätlig'):dots(m.edibility,5),'edibility')+KV('Edible / notes','Ätligt',T('edible'),'edible')],
    ['Ecosystem functions','Ekosystemfunktioner',P(w?ECO_W:ECO_H,'eco')+KV('Notes','Anm.',T('ecoNotes'),'ecoNotes')],
    ['Placement','Placering',layerDiagram(s)+P(LAYER,'layer')+P(ROLE,'role')+P(STRUCT,'struct')+KV('Good with','Passar med',T('goodWith'),'goodWith')+KV('Avoid near','Undvik nära',T('avoid'),'avoid')],
@@ -126,8 +126,22 @@ function rngHint(k){const lo=Number(draft[RNG[k]]),hi=Number(draft[k]);
   if(!isEmpty(draft[RNG[k]])&&!isEmpty(draft[k])&&!(lo<hi))return tr('“From” must be lower than “to”.','”Från” måste vara lägre än ”till”.','“Van” moet lager zijn dan “tot”.');
   return tr('One number: fill in “to” only.','Ett tal: fyll bara i ”till”.','Eén getal: vul alleen “tot” in.');
 }
+/* 2.18.0 (Ruben 25 Dec): one "Sow / plant" row for herbaceous plants. Choose the kind (sow indoors, sow outdoors,
+   plant out, or not given), then tap months; each kind is saved in its own field (calIn, calDir, calOut, cal1) and the
+   row shows every kind of a month by pattern. */
+let SOW_EDIT='cal1';
+function sowRowHTML(d){
+  const lb=d.lab[draftForm],k=SOW_EDIT;
+  return '<div class="fg sowrow" id="sowRow"><div class="fl">'+trh(lb[0],lb[1])+'</div>'+
+    '<div class="sowkinds" role="group" aria-label="'+esc(tr('Kind of month','Typ av månad','Soort maand'))+'">'+SOW_K.map(([f,c])=>'<button type="button" class="chip sm sowk" data-sowk="'+f+'" aria-pressed="'+(k===f)+'"><b class="sk sk-'+c+'"></b>'+esc(sowLab(c))+'</button>').join('')+'</div>'+
+    '<div class="months">'+MONTHS.map((x,i)=>{const sg=sowSegs(draft,i+1);return '<button type="button" class="mc sowmc'+(sg?' has':'')+'" style="--c:'+FCOL[draftForm]+'" data-k="'+k+'" data-v="'+(i+1)+'" aria-label="'+esc(MONTH_NAMES[i]+(sg?' ('+sowKinds(draft,i+1).map(sowLab).join(', ')+')':''))+'" aria-pressed="'+((draft[k]||[]).indexOf(i+1)>=0)+'">'+(sg?'<span class="sowseg">'+sg+'</span>':'')+'<em>'+x+'</em></button>'}).join('')+'</div>'+
+    '<span class="hint">'+esc(tr('Choose the kind, then tap the months. A month can have more than one kind.','Välj typ och tryck sedan på månaderna. En månad kan ha flera typer.','Kies de soort en tik dan op de maanden. Een maand kan meer dan één soort hebben.'))+'</span></div>';
+}
+function sowRowRefresh(){const r=$('#sowRow');if(r)r.outerHTML=sowRowHTML(DEF.cal1)}
 function fieldHTML(d){
   if(RNG[d.k])return rngFieldHTML(d);
+  if(d.k==='cal1'&&draftForm==='h')return sowRowHTML(d);
+  if(d.t==='frost')return fcFieldHTML(d); // 2.18.0
   const lbl=trh(d.en,d.sv||d.en),v=draft[d.k],u=unitOf(d,draftForm);
   if(d.t==='text'&&d.zone)return '<label class="f"><span class="fl">'+lbl+'</span><input type="text" data-k="'+d.k+'" value="'+esc(v||'')+'" inputmode="text" autocomplete="off"><span class="hint" data-zh="'+d.k+'">'+esc(zoneHint(d,v))+'</span></label>';
   if(d.t==='text')return d.cat?'<label class="f wide"><span class="fl">'+lbl+'</span><textarea rows="2" data-k="'+d.k+'">'+esc(v||'')+'</textarea></label>':'<label class="f"><span class="fl">'+lbl+'</span><input type="text" data-k="'+d.k+'" value="'+esc(v||'')+'"></label>';
@@ -137,7 +151,7 @@ function fieldHTML(d){
   if(d.t==='cal'){const lb=d.lab[draftForm];return '<div class="fg"><div class="fl">'+trh(lb[0],lb[1])+'</div><div class="months">'+MONTHS.map((x,i)=>'<button type="button" class="mc" style="--c:'+FCOL[draftForm]+'" data-k="'+d.k+'" data-v="'+(i+1)+'" aria-label="'+MONTH_NAMES[i]+'" aria-pressed="'+((v||[]).indexOf(i+1)>=0)+'">'+x+'</button>').join('')+'</div></div>'}
   return '<div class="fg"><div class="fl">'+lbl+'</div><div class="chips">'+optsOf(d,draftForm).map(o=>chipBtn(d,o)).join('')+'</div></div>';
 }
-function secCount(sec){return sec.f.filter(d=>(!d.only||d.only===draftForm)&&!d.minOf&&!isEmpty(draft[d.k])).length}
+function secCount(sec){return sec.f.filter(d=>(!d.only||d.only===draftForm)&&!d.minOf&&!d.sowOf&&!isEmpty(d.k==='cal1'?calMo(draft,'cal1'):draft[d.k])).length}
 function buildForm(){
   formBuilt=true;
   const wide=window.matchMedia('(min-width:720px)').matches;
@@ -225,9 +239,11 @@ async function saveForm(){
   for(const k of Object.keys(RNG)){if(DEF[k].only&&DEF[k].only!==draftForm)continue;const lo=draft[RNG[k]],hi=draft[k];
     if(isEmpty(lo))continue;
     if(isEmpty(hi)||!(Number(lo)<Number(hi))||!(Number(lo)>0)){toast(trs(DEF[k].en,DEF[k].sv)+': '+rngHint(k),'err');const i=$('#form input[data-k="'+RNG[k]+'"]');if(i){const sec=i.closest('details');if(sec)sec.open=true;i.focus()}return}}
+  // 2.18.0: the frost-date steps must make sense before saving.
+  if(draftForm==='h'&&fcCheck(draft.frostCal)){toast(fcCheck(draft.frostCal),'err');const i=$('#form [data-fc]');if(i){const sec=i.closest('details');if(sec)sec.open=true;i.focus()}return}
   const fields={};
   Object.keys(DEF).forEach(k=>{const d=DEF[k];if(k==='photo'||k==='latin')return;if(d.only&&d.only!==draftForm)return;let v=draft[k];if(isEmpty(v))return;
-    if(d.t==='num'){v=Number(v);if(!isFinite(v))return}else if(d.t==='scale')v=Number(v);else if(d.t==='text')v=d.zone?zoneNorm(v,d.zone):String(v).trim();else if(d.t==='cal'||d.t==='multi')v=v.slice();
+    if(d.t==='frost'){v=fcNorm(v);if(!v)return}else if(d.t==='num'){v=Number(v);if(!isFinite(v))return}else if(d.t==='scale')v=Number(v);else if(d.t==='text')v=d.zone?zoneNorm(v,d.zone):String(v).trim();else if(d.t==='cal'||d.t==='multi')v=v.slice();
     if(!isEmpty(v))fields[k]=v});
   if(draft.photo)fields.photo=draft.photo;
   delete fields.cultivar;

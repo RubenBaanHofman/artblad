@@ -646,3 +646,22 @@ html[data-ui="new"] .ab-formbar .btn{min-height:var(--ab-touch,48px)}
 .ab-pbtns{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
 .ab-pclear{min-height:32px;padding:0 10px;font-size:13px}
 .ab-phead:has(.ab-pbtns){align-items:flex-start}
+
+#v-facts .fr-fc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:3px 0}#v-facts .fr-fcl{min-width:8em}#v-facts .fr-fc input{width:6em}
+/* 2.18.0 sowing and planting dates (garden calendar) */
+.ab-sow{margin:8px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.ab-sow-h{font-size:15px;margin:0 0 6px}
+.ab-sow-list{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:4px}
+.ab-sow-list li{line-height:1.35}
+.ab-sow-soon b{color:var(--ink-muted)}
+.ab-sow-buy{color:var(--ink-muted)}
+.ab-sow-all summary{cursor:pointer;margin:4px 0}
+.ab-sow-tab{border-collapse:collapse;margin:2px 0 6px}
+.ab-sow-tab th,.ab-sow-tab td{font-size:13px;padding:3px 14px 3px 0;text-align:left;white-space:nowrap;vertical-align:top}
+.ab-sow-tab thead th{font-weight:600;color:var(--ink-muted)}
+.ab-sow-tab tbody th{font-weight:500}
+.ab-sow a{color:var(--forest);text-decoration:underline;text-underline-offset:2px}
+.ab-sow-all{overflow-x:auto}
+
+/* 2.18.0 kinds of sowing month in the garden calendar (patterns: index.html .sk) */
+.ab-cal-c i.sowi{display:flex;flex-direction:row;background:none}

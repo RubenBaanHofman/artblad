@@ -60,12 +60,35 @@ function layerDiagram(s,print){
 
 /* ---------- year wheel: the four calendar rows as rings ---------- */
 const CAL_COL={cal1:'#6b8f3a',cal2:'#d98bb0',cal3:'#c06a1f',cal4:'#7d8a93'};
+/* 2.18.0 (Ruben 25 Dec): sowing months by kind stay in one "Sow / plant" row; each month shows its kind by pattern:
+   sow indoors = hatched, sow outdoors (direct) = solid dark, plant out = dotted, not specified = solid (as before).
+   A month with several kinds is split into parts. Fields: calIn, calDir, calOut (and cal1 for "not specified"). */
+const SOW_K=[['calIn','in'],['calDir','dir'],['calOut','out'],['cal1','gen']];
+const SOW_LAB={in:['Sow indoors','Förodla inomhus','Binnen voorzaaien'],dir:['Sow outdoors','Så direkt ute','Buiten zaaien'],out:['Plant out','Plantera ut','Uitplanten'],gen:['Kind not given','Typ inte angiven','Soort niet opgegeven']};
+const sowKinds=(m,mo)=>SOW_K.filter(([k])=>[].concat((m||{})[k]||[]).map(Number).indexOf(mo)>=0).map(x=>x[1]);
+const sowSegs=(m,mo)=>sowKinds(m,mo).map(c=>'<b class="sk sk-'+c+'"></b>').join('');
+const sowAny=m=>['calIn','calDir','calOut'].some(k=>((m||{})[k]||[]).length);
+const sowLab=c=>tr(SOW_LAB[c][0],SOW_LAB[c][1],SOW_LAB[c][2]);
+// A small key, only when a species uses a kind other than "not specified".
+function sowLegendHTML(m){
+  if(!sowAny(m))return '';const used=SOW_K.map(x=>x[1]).filter(c=>MONTHS.some((_,i)=>sowKinds(m,i+1).indexOf(c)>=0));
+  return '<span class="sowlg">'+used.map(c=>'<span><b class="sk sk-'+c+'"></b>'+esc(sowLab(c))+'</span>').join('')+'</span>';
+}
+// In words (list sheet): "Mar, Apr (sow indoors); May (plant out)".
+function sowTxt(m,mname){return SOW_K.map(([k,c])=>{const a=[].concat((m||{})[k]||[]).map(Number).sort((x,y)=>x-y);return a.length?a.map(n=>mname(n)).join(', ')+(sowAny(m)?' ('+sowLab(c).toLowerCase()+')':''):''}).filter(Boolean).join('; ')}
 function yearWheel(s,size,print){
-  const m=s.m,rows=['cal1','cal2','cal3','cal4'].filter(k=>(m[k]||[]).length);if(!rows.length)return '';
+  const m=s.m,rows=['cal1','cal2','cal3','cal4'].filter(k=>calMo(m,k).length);if(!rows.length)return '';
   const R=50,cx=60,cy=60,arc=(r0,r1,i)=>{const a0=(i/12)*2*Math.PI-Math.PI/2,a1=((i+1)/12)*2*Math.PI-Math.PI/2,p=(r,a)=>(cx+r*Math.cos(a)).toFixed(2)+' '+(cy+r*Math.sin(a)).toFixed(2);
     return 'M'+p(r1,a0)+' A'+r1+' '+r1+' 0 0 1 '+p(r1,a1)+' L'+p(r0,a1)+' A'+r0+' '+r0+' 0 0 0 '+p(r0,a0)+'Z'};
   let g='';const w=(R-14)/rows.length;
-  rows.forEach((k,ri)=>{const r1=R-ri*w,r0=r1-w+1.5;for(let i=0;i<12;i++)g+='<path d="'+arc(r0,r1,i)+'" fill="'+((m[k]||[]).indexOf(i+1)>=0?CAL_COL[k]:'var(--soft)')+'" stroke="var(--surface)" stroke-width="1"/>'});
+  // 2.18.0: the Sow / plant ring splits a month between its kinds (patterns defined once per wheel)
+  const SWF={gen:CAL_COL.cal1,dir:'#3f6a2a',in:'url(#swH)',out:'url(#swD)'};
+  const arcP=(r0,r1,a0,a1)=>{const p=(r,a)=>(cx+r*Math.cos(a)).toFixed(2)+' '+(cy+r*Math.sin(a)).toFixed(2);return 'M'+p(r1,a0)+' A'+r1+' '+r1+' 0 0 1 '+p(r1,a1)+' L'+p(r0,a1)+' A'+r0+' '+r0+' 0 0 0 '+p(r0,a0)+'Z'};
+  rows.forEach((k,ri)=>{const r1=R-ri*w,r0=r1-w+1.5;for(let i=0;i<12;i++){
+    const ks=k==='cal1'&&sowAny(m)?sowKinds(m,i+1):[];
+    if(ks.length){const A0=(i/12)*2*Math.PI-Math.PI/2,dA=(2*Math.PI/12)/ks.length;ks.forEach((c,j)=>{g+='<path d="'+arcP(r0,r1,A0+j*dA,A0+(j+1)*dA)+'" fill="'+SWF[c]+'" stroke="none"/>'});g+='<path d="'+arc(r0,r1,i)+'" fill="none" stroke="var(--surface)" stroke-width="1"/>'}
+    else g+='<path d="'+arc(r0,r1,i)+'" fill="'+(calMo(m,k).indexOf(i+1)>=0?CAL_COL[k]:'var(--soft)')+'" stroke="var(--surface)" stroke-width="1"/>'}});
+  if(sowAny(m))g='<defs><pattern id="swH" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" fill="#dfe8d2"/><rect width="1.4" height="3" fill="'+CAL_COL.cal1+'"/></pattern><pattern id="swD" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#dfe8d2"/><circle cx="1.5" cy="1.5" r=".9" fill="'+CAL_COL.cal1+'"/></pattern></defs>'+g;
   const mon=MONTHS.map((x,i)=>{const a=((i+.5)/12)*2*Math.PI-Math.PI/2;return '<text x="'+(cx+(R+6)*Math.cos(a)).toFixed(1)+'" y="'+(cy+(R+6)*Math.sin(a)+2.5).toFixed(1)+'" text-anchor="middle" font-size="7" fill="var(--muted)">'+x+'</text>'}).join('');
   const nowA=((new Date().getMonth()+.5)/12)*2*Math.PI-Math.PI/2;
   if(print)return '<svg viewBox="-4 -4 128 128" aria-hidden="true">'+g+mon+'</svg>';

@@ -34,7 +34,7 @@ function updateHome(){
       (line?'<p>'+esc(line)+'</p>':'')+'</div></button>';
   }else left+='<p class="tnone">'+tr('No species yet.','Inga arter ännu.')+'</p>';
   left+='</div>';
-  const plant=species.filter(x=>(x.m.cal1||[]).indexOf(mo)>=0),harvest=species.filter(x=>(x.m.cal3||[]).indexOf(mo)>=0);
+  const plant=species.filter(x=>calMo(x.m,'cal1').indexOf(mo)>=0),harvest=species.filter(x=>(x.m.cal3||[]).indexOf(mo)>=0);
   const none='<span class="tnone">'+(state.lang==='sv'?'Inget registrerat för '+MONTHS_SV[mo-1]+' ännu.':state.lang==='nl'?'Nog niets vastgelegd voor '+MONTHS_NL[mo-1]+'.':'Nothing recorded for '+MONTHS_EN[mo-1]+' yet.')+'</span>';
   // 2.8.0 (row 25): first what to do with the plants in your own projects this month, then all species.
   const mine=SB||state.plantings.length?myTodoHTML(mo,none):'';
@@ -151,11 +151,13 @@ document.addEventListener('click',async e=>{
   const ly=t.closest('[data-layout]');if(ly){state.layout=LAYOUTS_OK(ly.dataset.layout);store.set('ab.layout',state.layout);state.side='front';updateSheet();return}
   const lg=t.closest('[data-lang]');if(lg){setLang(lg.dataset.lang);return}
   const fill=t.closest('[data-fill]');if(fill){draft.latin=fill.dataset.fill;$('#latin').value=draft.latin;updateHint();return}
+  const sk=t.closest('#form [data-sowk]');if(sk){SOW_EDIT=sk.dataset.sowk;sowRowRefresh();return} // 2.18.0
   const kb=t.closest('#form button[data-k]');
   if(kb){
     const k=kb.dataset.k,d=DEF[k],v=kb.dataset.v;
     if(d.t==='multi'||d.t==='cal'){const val=d.t==='cal'?Number(v):v,a=(draft[k]||[]).slice(),i=a.indexOf(val);if(i>=0)a.splice(i,1);else a.push(val);draft[k]=a;kb.setAttribute('aria-pressed',i<0)}
     else{const val=d.t==='scale'?Number(v):v,was=draft[k]===val;draft[k]=was?null:val;$$('#form [data-k="'+k+'"]').forEach(b=>b.setAttribute('aria-pressed',!was&&b===kb))}
+    if(CAL_PLANT.indexOf(k)>=0&&draftForm==='h')sowRowRefresh();
     if(k==='type'&&draft.type&&formOf(draft.type)!==draftForm){draftForm=formOf(draft.type);buildForm();return}
     updateCounts();return;
   }

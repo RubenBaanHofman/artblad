@@ -50,9 +50,10 @@ function abPlantDue(g){
 // Names for "Plant:" this month: calendar rows still to plant, plus species only drawn in a plan (no record yet).
 function abPlantNowNames(g,rows,mo){
   const due=abPlantDue(g),seen=new Set(),out=[];
-  rows.forEach(r=>{if((r.planned||due.has(r.s.sid))&&abCalMonths(r.x,'cal1').indexOf(mo)>=0){out.push(r.name);seen.add(r.s.sid)}});
+  // 2.18.0: species with dated steps (frostCal and a garden frost date) are named by abSowNowText instead.
+  rows.forEach(r=>{if((r.planned||due.has(r.s.sid))&&!abHasDates(g,r.x)&&abCalMonths(r.x,'cal1').indexOf(mo)>=0){out.push(r.name);seen.add(r.s.sid)}});
   rows.forEach(r=>seen.add(r.s.sid));
-  due.forEach(sid=>{if(seen.has(sid))return;const x=bySid.get(sid);if(x&&abCalMonths(x,'cal1').indexOf(mo)>=0)out.push(dispName(x))});
+  due.forEach(sid=>{if(seen.has(sid))return;const x=bySid.get(sid);if(x&&!abHasDates(g,x)&&abCalMonths(x,'cal1').indexOf(mo)>=0)out.push(dispName(x))});
   return out;
 }
 function abMonthHTML(g){
@@ -60,10 +61,10 @@ function abMonthHTML(g){
   let groups={};
   if(s&&Array.isArray(s.month))s.month.forEach(r=>{(groups[r.what]=groups[r.what]||new Set()).add(r.sid)});
   else{const own=pjPlantings(g.id).filter(p=>!isEnc(p)&&['alive','struggling','thriving'].indexOf(p.status||'alive')>=0);
-    [['plant','cal1'],['flower','cal2'],['harvest','cal3'],['prune','cal4']].forEach(([w,k])=>own.forEach(p=>{const x=bySid.get(p.sid);if(x&&(x.m[k]||[]).indexOf(mo)>=0)(groups[w]=groups[w]||new Set()).add(p.sid)}))}
+    [['plant','cal1'],['flower','cal2'],['harvest','cal3'],['prune','cal4']].forEach(([w,k])=>own.forEach(p=>{const x=bySid.get(p.sid);if(x&&calMo(x.m,k).indexOf(mo)>=0)(groups[w]=groups[w]||new Set()).add(p.sid)}))}
   // 2.17.7: "Plant or sow" only for what is still to be planted: planned records and plan shapes not marked planted.
   // A species that is only in the garden as planted plants gets no planting reminder (Ruben, 25 Dec).
-  delete groups.plant;{const due=abPlantDue(g);due.forEach(sid=>{const x=bySid.get(sid);if(x&&(x.m.cal1||[]).indexOf(mo)>=0)(groups.plant=groups.plant||new Set()).add(sid)})}
+  delete groups.plant;{const due=abPlantDue(g);due.forEach(sid=>{const x=bySid.get(sid);if(x&&calMo(x.m,'cal1').indexOf(mo)>=0)(groups.plant=groups.plant||new Set()).add(sid)})}
   const planned=pjPlantings(g.id).filter(p=>p.status==='planned');
   const lab={harvest:tr('Harvest','Skörda','Oogsten'),flower:tr('Flowering','Blommar','Bloei'),prune:tr('Prune or cut','Beskär','Snoeien'),plant:tr('Plant or sow','Plantera eller så','Planten of zaaien')};
   const rows=['harvest','flower','prune','plant'].filter(k=>groups[k]&&groups[k].size).map(k=>abRow(esc(lab[k]),[...groups[k]].map(sid=>{const x=bySid.get(sid);return esc(x?dispName(x):sid)}).join(', ')));

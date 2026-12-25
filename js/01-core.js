@@ -2,7 +2,7 @@
 // Part 1 of 22; all parts share one scope and load in order from index.html (see js/README.md).
 'use strict';
 // The version shown on Home. Also change ?v= on every script tag in index.html (dev/check_version.py checks this).
-const APP_VERSION='2.17.8';
+const APP_VERSION='2.18.0';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -58,8 +58,16 @@ const CAL_LAB={
   cal1:{w:['Plant / graft','Plantera / ympa'],h:['Sow / plant','Så / plantera']},
   cal2:{w:['Flower','Blomning'],h:['Flower','Blomning']},
   cal3:{w:['Fruit / harvest','Frukt / skörd'],h:['Harvest','Skörd']},
-  cal4:{w:['Prune','Beskärning'],h:['Cut / divide','Skär / dela']}
+  cal4:{w:['Prune','Beskärning'],h:['Cut / divide','Skär / dela']},
+  // 2.18.0 (Ruben 25 Dec): sowing months by kind (herbaceous); cal1 stays for months whose kind is not given.
+  calIn:{w:['Sow indoors','Förodla inomhus'],h:['Sow indoors','Förodla inomhus']},
+  calDir:{w:['Sow outdoors','Så direkt ute'],h:['Sow outdoors','Så direkt ute']},
+  calOut:{w:['Plant out','Plantera ut'],h:['Plant out','Plantera ut']}
 };
+// All month fields in display order, and the planting/sowing kinds that the "Plant / sow" activity collects.
+const CAL_ALL=['calIn','calDir','calOut','cal1','cal2','cal3','cal4'],CAL_PLANT=['cal1','calIn','calDir','calOut'];
+// Months of an activity: for cal1 (Plant / sow) the union of all planting and sowing months.
+function calMo(m,k){if(!m)return [];if(k!=='cal1')return [].concat(m[k]||[]);const u=new Set();CAL_PLANT.forEach(x=>[].concat(m[x]||[]).forEach(n=>u.add(Number(n))));return [...u].sort((a,b)=>a-b)}
 const IDENT=[
   D('en','text','English name','Engelskt namn'),
   D('sv','text','Swedish name','Svenskt namn'),
@@ -106,11 +114,20 @@ const SEC=[
   D('rhs','text','British hardiness (RHS)','Brittisk härdighet (RHS)',{zone:'rhs'}),
   D('hotsum','multi','Needs a long hot summer','Behöver en lång varm sommar',{o:O('ripen:To ripen fruit or seed:För att mogna frukt eller frö|mature:To mature and grow well:För att mogna och växa bra')})]},
  {id:'cal',en:'Calendar & care',sv:'Kalender & skötsel',f:[
+  // 2.18.0: kinds of sowing month, edited and shown inside the "Sow / plant" row (one row, a pattern per kind)
+  D('calIn','cal','','',{lab:CAL_LAB.calIn,only:'h',hide:1,sowOf:'cal1'}),D('calDir','cal','','',{lab:CAL_LAB.calDir,only:'h',hide:1,sowOf:'cal1'}),D('calOut','cal','','',{lab:CAL_LAB.calOut,only:'h',hide:1,sowOf:'cal1'}),
   D('cal1','cal','','',{lab:CAL_LAB.cal1}),D('cal2','cal','','',{lab:CAL_LAB.cal2}),
   D('cal3','cal','','',{lab:CAL_LAB.cal3}),D('cal4','cal','','',{lab:CAL_LAB.cal4}),
+  // 2.18.0 (Ruben 25 Dec): where the months of this entry apply (a place, region or Swedish zone). Kept per entry and
+  // listed under the calendar (calRefsOf), since the months of several entries are combined.
+  D('calRef','text','Months apply to (place, region or zone)','Månaderna gäller för (plats, region eller zon)',{noList:1}),
   D('prop','multi','Propagation','Förökning',{o:{w:PROP_W,h:PROP_H}}),
   D('poll','multi','Pollination','Pollinering',{o:POLL,only:'w'}),
   D('sowing','multi','Sowing','Sådd',{o:SOWING,only:'h'}),
+  // 2.18.0 (Ruben 25 Dec): sowing and planting in weeks relative to the last spring frost (part 21l):
+  // {in:[a,b] weeks of indoor growing before planting out, out:[a,b] and dir:[a,b] weeks after the last frost
+  // (negative = before), minNight: °C}. Each part optional; one value per entry (newest wins, like single fields).
+  D('frostCal','frost','Sowing and planting by the last spring frost','Sådd och plantering efter sista vårfrosten',{only:'h'}),
   D('effort','single','Effort','Arbetsinsats',{o:EFFORT}),
   D('estab','single','Establishes','Etablering',{o:ESTAB}),
   D('watch','text','Watch-outs (pests, disease)','Att se upp med',{cat:1})]},
@@ -175,7 +192,7 @@ function fmtRng(k,v,unit){
   return numTxt(Number(v.min))+'–'+numTxt(Number(v.max))+(unit?' '+unit:'');
 }
 // A value from src.facts or the staging table as text (a number, a {min,max} range, a list, a word).
-const factTxt=v=>isRngObj(v)?(v.min!=null?numTxt(Number(v.min))+'–':'')+numTxt(Number(v.max)):Array.isArray(v)?v.join(', '):String(v==null?'':v);
+const factTxt=v=>v&&typeof v==='object'&&!Array.isArray(v)&&('in' in v||'out' in v||'dir' in v||'minNight' in v)?fcText(v):isRngObj(v)?(v.min!=null?numTxt(Number(v.min))+'–':'')+numTxt(Number(v.max)):Array.isArray(v)?v.join(', '):String(v==null?'':v);
 function fmtLen(cm){const n=Number(cm);if(cm==null||cm===''||!isFinite(n))return '';return Math.abs(n)<200?numTxt(n)+' cm':numTxt(n/100)+' m'}
 function fmtSize(a,b){
   const x=Number(a),y=Number(b),hx=a!=null&&a!==''&&isFinite(x),hy=b!=null&&b!==''&&isFinite(y);if(!hx&&!hy)return '';

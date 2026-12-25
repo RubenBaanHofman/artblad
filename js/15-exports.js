@@ -36,6 +36,7 @@ async function exportSheets(list,name){
 function valText(d,v,form){
   if(Array.isArray(v)){if(d.t==='cal')return v.map(n=>MONTH_NAMES[n-1]).join(' ');const o=optsOf(d,form);return v.map(k=>(o.find(x=>x.k===k)||{en:k}).en).join('; ')}
   if(d.t==='single'){const o=optsOf(d,form).find(x=>x.k===v);return o?o.en:v}
+  if(d.t==='frost'){const n=fcNorm(v);return n?JSON.stringify(n):''} // 2.18.0: re-readable
   return v;
 }
 function exportCsv(list){
@@ -91,7 +92,7 @@ const GAPS=[
   {k:'light',en:'Light',sv:'Ljus',ok:s=>has(s.m,'light')},
   {k:'moist',en:'Moisture',sv:'Fukt',ok:s=>has(s.m,'moist')},
   {k:'soil',en:'Soil',sv:'Jord',ok:s=>has(s.m,'soil')},
-  {k:'months',en:'Calendar months',sv:'Kalendermånader',ok:s=>['cal1','cal2','cal3','cal4'].some(k=>has(s.m,k))},
+  {k:'months',en:'Calendar months',sv:'Kalendermånader',ok:s=>CAL_ALL.some(k=>has(s.m,k))},
   {k:'uses',en:'Uses',sv:'Användning',ok:s=>has(s.m,'uses')},
   {k:'eco',en:'Ecosystem functions',sv:'Ekosystemfunktioner',ok:s=>has(s.m,'eco')},
   {k:'layer',en:'Layer',sv:'Skikt',ok:s=>has(s.m,'layer')},

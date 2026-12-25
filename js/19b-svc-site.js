@@ -79,7 +79,9 @@ async function siteLookup(lat,lng,onStep){
   const ys=[];for(let y=Y0;y<=Y1;y++){step(tr('Growing season ','Växtsäsong ','Groeiseizoen ')+y+'…');try{ys.push(await yearVals(lat,lng,y,true,wait))}catch(e){if(e&&e.limit==='day')break}}
   if(ys.length>=5){out.gdd=Math.round(avg(ys.map(x=>x.gdd)));out.ffd=Math.round(avg(ys.map(x=>x.ffd)));out.summerT=Math.round(avg(ys.map(x=>x.summerT))*10)/10;
     const ls=ys.filter(x=>x.last).map(x=>dayNo(x.last)),fs=ys.filter(x=>x.first).map(x=>dayNo(x.first));
-    if(ls.length)out.lastFrost=dayIso(2001,Math.round(avg(ls))).slice(5);if(fs.length)out.firstFrost=dayIso(2001,Math.round(avg(fs))).slice(5);
+    if(ls.length)out.lastFrost=dayIso(2001,Math.round(avg(ls))).slice(5);
+    // 2.18.0: the year-to-year spread of the last spring frost (days), for the 25 % and 10 % frost-risk dates (sowing calendar).
+    if(ls.length>=5){const mu=avg(ls);out.lastFrostSd=Math.round(Math.sqrt(ls.reduce((t,x)=>t+(x-mu)*(x-mu),0)/(ls.length-1))*10)/10;out.lastFrostN=ls.length}if(fs.length)out.firstFrost=dayIso(2001,Math.round(avg(fs))).slice(5);
     out.years=ys[0].y+'–'+ys[ys.length-1].y;out.gddMin=Math.min.apply(null,ys.map(x=>x.gdd));out.gddMax=Math.max.apply(null,ys.map(x=>x.gdd))}
   else out.miss.push('season');
   if(out.elev==null){const e=ys.find(x=>x.elev!=null);if(e)out.elev=e.elev}

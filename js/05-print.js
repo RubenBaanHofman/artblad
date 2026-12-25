@@ -36,7 +36,7 @@ const SHEET_CSS=`
 .sheet .mt{display:grid;grid-template-columns:20mm repeat(12,1fr);gap:.4mm;align-items:center}
 .sheet .mt u{text-decoration:none;font-size:5pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet .mh{text-align:center;font-weight:700;color:var(--col);font-size:5pt}
-.sheet .mo{height:3.3mm;border:.3pt solid #b5b5b5}.sheet .mo.on{background:var(--col);border-color:var(--col)}
+.mo.sowp{display:flex;overflow:hidden;padding:0}.mo.sowp .sk{display:block;flex:1}.sk-gen{background:#6b8f3a}.sk-dir{background:#3f6a2a}.sk-in{background:repeating-linear-gradient(135deg,#6b8f3a 0 .5mm,#dfe8d2 .5mm 1mm)}.sk-out{background:radial-gradient(circle,#6b8f3a .25mm,#dfe8d2 .3mm) 0 0/1mm 1mm}.sheet .mo{height:3.3mm;border:.3pt solid #b5b5b5}.sheet .mo.on{background:var(--col);border-color:var(--col)}
 .sheet .ft{display:flex;flex-direction:column;justify-content:space-between}
 .sheet .ft .r{display:flex;gap:3mm;align-items:center;min-width:0}
 .sheet .dd{display:flex;gap:.9mm}.sheet .dd i{width:2.4mm;height:2.4mm;border:.4pt solid #1a1a1a;border-radius:50%}.sheet .dd i.on{background:var(--col);border-color:var(--col);box-shadow:inset 0 0 0 .5mm #fff}
@@ -76,7 +76,7 @@ const SHEET_CSS=`
 .acs .cal{display:grid;grid-template-columns:26mm repeat(12,minmax(0,1fr));gap:.6mm;align-items:center}
 .acs .cal .mh{font-size:5.6pt;text-align:center;color:#59625b;font-weight:700}
 .acs .cal u{text-decoration:none;font-size:6.4pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.acs .cal .mo{height:3.2mm;border-radius:.6mm;background:#ecefe9}.acs .cal .mo.on{background:var(--col)}
+.mo.sowp{display:flex;overflow:hidden;padding:0}.mo.sowp .sk{display:block;flex:1}.sk-gen{background:#6b8f3a}.sk-dir{background:#3f6a2a}.sk-in{background:repeating-linear-gradient(135deg,#6b8f3a 0 .5mm,#dfe8d2 .5mm 1mm)}.sk-out{background:radial-gradient(circle,#6b8f3a .25mm,#dfe8d2 .3mm) 0 0/1mm 1mm}.acs .cal .mo{height:3.2mm;border-radius:.6mm;background:#ecefe9}.acs .cal .mo.on{background:var(--col)}
 .acs .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4mm;min-height:0;overflow:hidden}
 .acs .cols>div{min-width:0;overflow:hidden}
 .acs h5{margin:0 0 1.2mm;font-size:6.2pt;color:var(--col);text-transform:uppercase;letter-spacing:.07em}

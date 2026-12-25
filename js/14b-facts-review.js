@@ -15,12 +15,19 @@ const FIELDS = {
   soil:   { label:'Soil', kind:'multi', opts:[['sand','Sand'],['loam','Loam'],['clay','Clay'],['humus','Humus-rich']] },
   ph:     { label:'pH', kind:'multi', opts:[['acid','Acid'],['neutral','Neutral'],['alk','Alkaline']] },
   cal1:   { label:'Plant / sow months', kind:'multi', opts:MON12 },
+  // 2.18.0: sowing months by kind (Artie maps shop labels such as "Förkultivering", "Direktsådd", "Utplantering")
+  calIn:  { label:'Sow indoors months', kind:'multi', opts:MON12 },
+  calDir: { label:'Sow outdoors (direct) months', kind:'multi', opts:MON12 },
+  calOut: { label:'Plant out months', kind:'multi', opts:MON12 },
   cal2:   { label:'Flowering months', kind:'multi', opts:MON12 },
   cal3:   { label:'Harvest / fruit months', kind:'multi', opts:MON12 },
   cal4:   { label:'Prune / cut months', kind:'multi', opts:MON12 },
   // 2.17.8: a single number or a range {min, max} (Artie's ranges handoff, 2026-12-25)
   spacing:{ label:'Planting spacing', kind:'range', hint:'centimetres (herbaceous plants)' },
   sowHarvest:{ label:'Sow to harvest', kind:'range', hint:'days' },
+  // 2.18.0: weeks relative to the last spring frost ({in, out, dir, minNight}, see js/21l-frostcal.js) and where the months apply
+  frostCal:{ label:'Sowing and planting by the last frost', kind:'frost', hint:'weeks; minus = before the last frost' },
+  calRef: { label:'Months apply to', kind:'text', hint:'place, region or Swedish zone, e.g. "Sweden (shop: Runåbergs)"', re:/^.{2,120}$/, keepSpaces:true },
   szone:  { label:'Swedish zone', kind:'text', hint:'a number 0 to 8, or a range such as 1-4', re:/^[0-8](-[0-8])?$/ },
   // 2.17.4: fields Plantuse rows bring (options from the app's own lists, so keys always match)
   uses:   { label:'Uses', kind:'multi', opts:[...new Map([...USES_W, ...USES_H].map(o => [o.k, o.en])).entries()] },
@@ -266,6 +273,18 @@ function editorFor(row, def) {
     box.append(a, h('span', { 'aria-hidden':'true' }, ' – '), b, h('span', { class:'fr-hint' }, def.hint));
     get = () => { const x = parseFloat(a.value), y = b.value.trim() === '' ? null : parseFloat(b.value);
       if (!Number.isFinite(x) || x <= 0) return null; if (y == null || y === x) return x; if (!Number.isFinite(y) || y < x) return null; return { min:x, max:y }; };
+    box.set = put;
+  } else if (def.kind === 'frost') {
+    const v0 = fcNorm(init) || {}, ins = {};
+    const num = (k, i, ph) => { const x = h('input', { type:'number', step:'any', placeholder:ph, 'aria-label':def.label + ': ' + k + ' ' + ph }); ins[k + i] = x; return x; };
+    const row = (k, lab, tail) => h('div', { class:'fr-fc' }, h('span', { class:'fr-fcl' }, lab), num(k, 0, 'from'), h('span', { 'aria-hidden':'true' }, ' – '), num(k, 1, 'to'), h('span', { class:'fr-hint' }, tail));
+    box.append(row('in', 'Sow indoors', 'weeks before planting out'), row('out', 'Plant out', 'weeks after the last frost'), row('dir', 'Sow outdoors', 'weeks after the last frost'),
+      h('div', { class:'fr-fc' }, h('span', { class:'fr-fcl' }, 'Nights at least'), (ins.mn = h('input', { type:'number', step:'any', 'aria-label':def.label + ': nights at least' })), h('span', { class:'fr-hint' }, '°C')),
+      h('span', { class:'fr-hint' }, def.hint));
+    const put = v => { const n = fcNorm(v) || {}; ['in', 'out', 'dir'].forEach(k => { ins[k + 0].value = n[k] ? n[k][0] : ''; ins[k + 1].value = n[k] && n[k][1] !== n[k][0] ? n[k][1] : ''; }); ins.mn.value = n.minNight != null ? n.minNight : ''; };
+    put(v0);
+    get = () => { const o = {}; ['in', 'out', 'dir'].forEach(k => { const a = ins[k + 0].value.trim(), b = ins[k + 1].value.trim(); if (a !== '' || b !== '') o[k] = [a, b]; }); if (ins.mn.value.trim() !== '') o.minNight = ins.mn.value.trim();
+      const n = fcNorm(o); return n && !fcCheck(n) ? n : null; };
     box.set = put;
   } else if (def.kind === 'num') {
     const i = h('input', { type:'number', step:'any', min:'0' }); if (typeof init === 'number') i.value = init;

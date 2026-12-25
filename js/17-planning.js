@@ -76,16 +76,17 @@ function updateCalendar(){
   {const b=$('#calSet [data-calset=proj]');if(b){b.hidden=!PROJ_ON||!(state.projects||[]).length;const q=pjActive();b.textContent=q?pjName(q.id):tr('Project','Projekt','Project')}}
   let pool=pjSp?species.filter(x=>pjSp.has(x.sid)):calState.set==='fav'?species.filter(x=>Fav.has(x.sid)):calState.set==='cmp'?cmp.map(byRef).filter(Boolean):calState.set==='list'?listInView():calState.set==='browse'&&typeof abBrShown==='function'?abBrShown():species;
   const acts=CAL_ACT.filter(a=>calState.acts.has(a[0]));
-  const list=pool.filter(x=>acts.some(a=>!isEmpty(x.m[a[0]]))||(calState.cv&&(x.cvs||[]).some(c=>acts.some(a=>!isEmpty(c.own[a[0]]))))).sort(byName);
+  // 2.18.0: "Plant / sow" collects all sowing and planting months (calMo).
+  const list=pool.filter(x=>acts.some(a=>calMo(x.m,a[0]).length)||(calState.cv&&(x.cvs||[]).some(c=>acts.some(a=>calMo(c.own,a[0]).length)))).sort(byName);
   $$('#calSet button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.calset===calState.set));
   $$('#calActs [data-calact]').forEach(b=>b.setAttribute('aria-pressed',calState.acts.has(b.dataset.calact)));
   const miss=pool.length-list.length;
   $('#calNote').textContent=tr(list.length+' species with months'+(miss?'; '+miss+' have none recorded yet.':'.'),list.length+' arter med månader'+(miss?'; '+miss+' saknar månader ännu.':'.'),list.length+' soorten met maanden'+(miss?'; bij '+miss+' zijn nog geen maanden vastgelegd.':'.'));
   if(!list.length){$('#calGrid').innerHTML='<div class="empty"><p>'+tr('No calendar months recorded for these species yet.','Inga kalendermånader registrerade för dessa arter ännu.')+'</p></div>';return}
   const mh=MONTHS.map((x,i)=>'<span class="cmh'+(i===mo?' now':'')+'">'+(lang==='sv'?MON_SV[i]:lang==='nl'?MON_NL[i]:MONTH_NAMES[i])+'</span>').join('');
-  const cells=x=>MONTHS.map((_,i)=>'<span class="ccell'+(i===mo?' now':'')+'">'+acts.map(a=>(x.m[a[0]]||[]).indexOf(i+1)>=0?'<i class="ca '+a[0]+'" title="'+esc(tr(a[1],a[2]))+'"></i>':'').join('')+'</span>').join('');
+  const cells=x=>MONTHS.map((_,i)=>'<span class="ccell'+(i===mo?' now':'')+'">'+acts.map(a=>calMo(x.m,a[0]).indexOf(i+1)>=0?(a[0]==='cal1'&&sowAny(x.m)?'<i class="ca cal1 sowi" title="'+esc(sowKinds(x.m,i+1).map(sowLab).join(', '))+'">'+sowSegs(x.m,i+1)+'</i>':'<i class="ca '+a[0]+'" title="'+esc(tr(a[1],a[2]))+'"></i>'):'').join('')+'</span>').join('');
   // Cultivars get their own row under the species when their months differ from the species.
-  const subs=x=>calState.cv&&!x.isCv&&x.cvs?x.cvs.filter(c=>acts.some(a=>!isEmpty(c.own[a[0]])&&JSON.stringify(c.m[a[0]])!==JSON.stringify(x.m[a[0]]))):[];
+  const subs=x=>calState.cv&&!x.isCv&&x.cvs?x.cvs.filter(c=>acts.some(a=>calMo(c.own,a[0]).length&&JSON.stringify(calMo(c.m,a[0]))!==JSON.stringify(calMo(x.m,a[0])))):[];
   const pc=$('#calCv');if(pc)pc.checked=calState.cv;
   $('#calGrid').innerHTML='<div class="calg"><span class="cname"></span>'+mh+list.map(x=>
     '<button type="button" class="cname" data-open="'+esc(x.ref)+'">'+(commonName(x)?esc(dispName(x)):'<i>'+esc(x.latin)+'</i>'+(x.isCv?' '+esc(cvQ(x.cv)):''))+vmark(x.sid)+'</button>'+cells(x)+
