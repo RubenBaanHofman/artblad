@@ -175,7 +175,7 @@ function mpLblW(txt,px,italic,family,bold){
 }
 // Place and draw the queued screen labels (called at the end of mpDraw).
 // Label levels by scale (metres per screen pixel; at 0.03 a metre is about 33 px, at 0.011 ten centimetres are 9 px).
-const MP_LBL={names:0.09,sp:0.03,full:0.02};
+const MP_LBL={names:0.06,sp:0.02,full:0.013};
 function mpLblDraw(){
   const m=MP.map,q0=MP.lblQ||[];MP.lblQ=[];if(!m||!q0.length)return;
   const px=c=>m.latLngToContainerPoint(mpLat(c)),mpp=mpMpp();

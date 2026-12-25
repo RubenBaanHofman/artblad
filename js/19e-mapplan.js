@@ -49,9 +49,12 @@ const mpM2=v=>numTxt(v<100?Math.round(v*10)/10:Math.round(v))+' m²';
 function mpBox(shapes){let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;shapes.forEach(s=>mpPts(s).forEach(c=>{const p=mpXY(c);x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}));return x0===Infinity?null:{w:x1-x0,h:y1-y0}}
 const mpTooBig=sh=>{const b=mpBox(sh);return b&&(b.w>MP_MAX+.01||b.h>MP_MAX+.01)};
 const mpSpread=s=>{const v=Number(s.spread);if(isFinite(v)&&v>0)return v;const x=bySid.get(s.sid),m=x&&((x.m||{}).spread);return isFinite(Number(m))&&Number(m)>0?Number(m)/100:null};
-// 2.17.7: the species alone (no cultivar, no count), for labels at middle zoom.
-const mpAbbrShort=s=>{const x=bySid.get(s.sid);if(!x)return s.name||'?';if(MP.view==='ill')return dispName(x);const w=String(x.latin||'').split(/\s+/);return (w[0]||'').slice(0,3)+(w[1]?' '+w[1].slice(0,3):'')};
-const mpAbbr=s=>{const x=bySid.get(s.sid);if(!x)return s.name||'?';if(MP.view==='ill')return dispName(x)+(s.cultivar?' ‘'+s.cultivar+'’':'');const w=String(x.latin||'').split(/\s+/);return (w[0]||'').slice(0,3)+(w[1]?' '+w[1].slice(0,3):'')+(s.cultivar?' ‘'+s.cultivar+'’':'')};
+// 2.17.8 (Ruben 25 Dec): plan labels name a species by its common name in the app language, else the English name,
+// else the full Latin name (no 3-letter abbreviations, in both views; in EN+SV mode the English name).
+const mpName=x=>(state.lang==='sv'?x.m.sv:state.lang==='nl'?x.m.nl:x.m.en)||x.m.en||x.latin;
+// The species alone (no cultivar, no count), for labels at middle zoom.
+const mpAbbrShort=s=>{const x=bySid.get(s.sid);return x?mpName(x):(s.name||'?')};
+const mpAbbr=s=>{const x=bySid.get(s.sid);if(!x)return s.name||'?';return mpName(x)+(s.cultivar?' '+cvQ(cvNorm(s.cultivar)):'')};
 /* ---------- the view ---------- */
 function updateMPlan(){
   const box=$('#mpBody');if(!box)return;const p=pjActive();
@@ -215,7 +218,7 @@ function mpDraw(){
   const linked=new Set(MP.shapes.map(x=>x.plantingId).filter(Boolean));
   if(!MP.hide.records)pjPlantings(MP.pid).filter(x=>!isEnc(x)&&!linked.has(x.id)).forEach(p=>{const pt=plPoint(p);if(!pt||!pt.own&&!pt.plan)return;
     // 2.17.8 (Ruben 25 Dec): planted and planned records on the map get a name label when zoomed in (same levels as plants).
-    {const x=bySid.get(p.sid);if(x&&['dead','removed'].indexOf(p.status)<0)(MP.lblQ=MP.lblQ||[]).push({c:[pt.lng,pt.lat],txt:plTitle(p),short:dispName(x),cls:'mpplant',reg:{t:'dot',c:[pt.lng,pt.lat]},kind:'plant',sel:false})}
+    {const x=bySid.get(p.sid);if(x&&['dead','removed'].indexOf(p.status)<0)(MP.lblQ=MP.lblQ||[]).push({c:[pt.lng,pt.lat],txt:mpName(x)+(p.cultivar?' '+cvQ(cvNorm(p.cultivar)):'')+plLabelTxt(p),short:mpName(x),cls:'mpplant',reg:{t:'dot',c:[pt.lng,pt.lat]},kind:'plant',sel:false})}
     L.circleMarker([pt.lat,pt.lng],{radius:4,color:'#1b5e20',weight:1.5,fillColor:'#fff',fillOpacity:1,interactive:true}).bindTooltip(plTitle(p)+' · '+tr('planted','planterad','geplant'),{direction:'top'}).addTo(MP.lay)});
   if(MP.view==='ill')mpShadows(MP.shapes.filter(vis));
   MP.shapes.filter(vis).forEach(s=>mpShapeLayer(s,s.id===MP.sel,false));
