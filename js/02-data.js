@@ -201,11 +201,14 @@ function mergeEntries(es){
     if(e.snapshot){Object.keys(m).forEach(k=>delete m[k]);Object.keys(hist).forEach(k=>delete hist[k])}
     Object.keys(e.fields||{}).forEach(k=>{
     const d=DEF[k],v=e.fields[k];if(!d||isEmpty(v))return;
+    if(RNG_MIN[k])return; // 2.17.8: a lower end only comes with its upper end (below)
     if(d.t==='multi'||d.t==='cal'){m[k]=[...new Set((m[k]||[]).concat(v))];if(d.t==='cal')m[k].sort((a,b)=>a-b)}
     else if(d.t==='text'&&d.cat){const p=m[k]?m[k].split(' · '):[];if(p.indexOf(v)<0)p.push(v);m[k]=p.join(' · ')}
+    else if(RNG[k]){m[k]=v;const lo=e.fields[RNG[k]];if(isEmpty(lo))delete m[RNG[k]];else m[RNG[k]]=lo;
+      (hist[k]=hist[k]||[]).push({v:rngVal(m,k),date:e.date})}
     else{(hist[k]=hist[k]||[]).push({v,date:e.date});m[k]=v}
   })});
   const conf=[];
-  Object.keys(hist).forEach(k=>{if(NOCONF[k])return;const olds=hist[k].filter(h=>h.v!==m[k]);if(olds.length)conf.push({k,cur:m[k],olds})});
+  Object.keys(hist).forEach(k=>{if(NOCONF[k])return;const cur=RNG[k]?rngVal(m,k):m[k];const olds=hist[k].filter(h=>RNG[k]?!sameVal(h.v,cur):h.v!==m[k]);if(olds.length)conf.push({k,cur,olds})});
   return{m,conf};
 }

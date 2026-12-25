@@ -14,7 +14,7 @@ const BR_SETS=[['light','Light','Ljus','Licht',()=>LIGHT],['layer','Layer','Skik
   ['role','Role','Roll','Rol',()=>ROLE],['struct','Structure','Struktur','Structuur',()=>STRUCT],['eco','Ecosystem functions','Ekosystemfunktioner','Ecosysteemfuncties',()=>ECO_ALL],
   ['tol','Tolerates','Tål','Verdraagt',()=>TOL],['effort','Effort','Arbetsinsats','Inspanning',()=>EFFORT],['estab','Establishes','Etablering','Vestiging',()=>ESTAB]];
 const BR_MAIN=['light','layer','uses','type'];
-function brFDefault(){return {sets:Object.fromEntries(BR_SETS.map(a=>[a[0],[]])),caut:[],inv:'',edib:0,verdict:0,fav:false,list:'',cv:false,strict:false,wishLoose:false,ann:true,obs:false,v:2}}
+function brFDefault(){return {sets:Object.fromEntries(BR_SETS.map(a=>[a[0],[]])),caut:[],inv:'',edib:0,verdict:0,fav:false,list:'',cv:false,strict:false,wishLoose:false,ann:true,obs:false,rng:{},v:2}}
 const AB_BR={mode:store.get('ab.browse.mode')||'all',q:'',sort:store.get('ab.browse.sort')||'az',view:store.get('ab.browse.view')||'',
   f:Object.assign(brFDefault(),brJ('ab.browse.f',{})),sel:new Set(),n:60,poor:false,unk:false,sheet:false,more:false,open:{},menu:false,
   site:{src:'',place:'',garden:'',vals:{},tags:{},geo:'',busy:false,note:''},limit:store.get('ab.browse.limit')!=='0',target:''};
@@ -44,7 +44,7 @@ const brLab=o=>tr(o.en,o.sv);
 
 /* ---------- filters ---------- */
 // Number of filter groups that are set (favourites and list included; options not counted).
-function brFCount(){const f=AB_BR.f;return BR_SETS.reduce((t,a)=>t+(f.sets[a[0]].length?1:0),0)+(f.caut.length?1:0)+(f.inv?1:0)+(f.edib?1:0)+(f.verdict?1:0)+(f.fav?1:0)+(f.list?1:0)}
+function brFCount(){const f=AB_BR.f;return BR_SETS.reduce((t,a)=>t+(f.sets[a[0]].length?1:0),0)+(f.caut.length?1:0)+(f.inv?1:0)+(f.edib?1:0)+(f.verdict?1:0)+(f.fav?1:0)+(f.list?1:0)+brRngN()}
 // Within a group any ticked option counts; groups combine; "Leave out" excludes. Returns false when filtered out.
 // 2.17.6 (Ruben): in Fit a site the plant wishes need a filled-in, matching value by default (no data = no match);
 // "Also show species without data" in the Plant wishes window turns that off. Filter mode keeps its own option.
@@ -58,8 +58,21 @@ function brPass(s){
   if(f.inv){const v=m.invasive;if(!v){if(f.strict)return false}else if(v==='high'||(f.inv==='none'&&v!=='none'))return false}
   if(f.edib){const v=m.edibility;if(isEmpty(v)){if(brStrict('edib'))return false}else if(Number(v)<f.edib)return false}
   if(f.verdict){const v=m.verdict;if(!v){if(f.strict)return false}else if(v<f.verdict)return false}
+  for(const k of Object.keys(RNG))if(!brRngOk(m,k))return false;
   return true;
 }
+/* 2.17.8 (Ruben 25 Dec): range filters for "Sow to harvest" (days) and "Planting spacing" (cm). One number = species
+   whose value or range includes it; two numbers = species whose range overlaps. Species without a value stay out. */
+const BR_RNG=[['sowHarvest','Sow to harvest (days)','Sådd till skörd (dagar)','Zaai tot oogst (dagen)'],['spacing','Planting spacing (cm)','Plantavstånd (cm)','Plantafstand (cm)']];
+const brRngGet=k=>{const r=(AB_BR.f.rng||{})[k]||[];const n=x=>x==null||x===''||!isFinite(Number(x))?null:Number(x);return [n(r[0]),n(r[1])]};
+const brRngN=()=>BR_RNG.filter(x=>brRngGet(x[0]).some(v=>v!=null)).length;
+function brRngOk(m,k){
+  let [a,b]=brRngGet(k);if(a==null&&b==null)return true;if(isEmpty(m[k]))return false;
+  const hi=Number(m[k]),lo=rngFrom(m,k);if(!isFinite(hi))return false;
+  if(a!=null&&b!=null){if(a>b)[a,b]=[b,a];return lo<=b&&hi>=a}
+  const v=a!=null?a:b;return lo<=v&&v<=hi;
+}
+const brRngTxt=k=>{const [a,b]=brRngGet(k);return a!=null&&b!=null?numTxt(a)+'–'+numTxt(b):numTxt(a!=null?a:b)};
 // Name search (21f matching), optionally also in the species' observations.
 function brHit(s,q){
   if(!q)return true;const ws=spcNorm(q).split(' ').filter(Boolean);if(!ws.length)return true;
@@ -110,11 +123,13 @@ async function brFromMap(){
 /* ---------- the list of species shown ---------- */
 let BR_SHOWN=[];
 function abBrShown(){return BR_SHOWN.slice()}
+// 2.17.8: sort by sow to harvest or spacing uses the lower end of a range (Ruben 25 Dec); no value last.
+function brRngCmp(a,b,k){const x=rngFrom(a.m,k),y=rngFrom(b.m,k);if(x==null&&y==null)return byName(a,b);if(x==null)return 1;if(y==null)return -1;return x-y||Number(a.m[k])-Number(b.m[k])||byName(a,b)}
 function brCompute(){
   const mode=AB_BR.mode,q=AB_BR.q.trim(),useF=mode!=='all';
   let L=species.filter(s=>brHit(s,q)),outside=0;
   if(useF){const before=L.length;L=L.filter(brPass);outside=q?before-L.length:0}
-  const so=brSortKey(),byLat=(a,b)=>String(a.latin).localeCompare(String(b.latin)),cmpS=(a,b)=>so==='fav'?(Number(Fav.has(b.sid))-Number(Fav.has(a.sid)))||byName(a,b):so==='recent'?b.updated-a.updated:so==='verdict'?(b.m.verdict||0)-(a.m.verdict||0)||byName(a,b):so==='no'?a.created-b.created:so==='latin'?byLat(a,b):byName(a,b);
+  const so=brSortKey(),byLat=(a,b)=>String(a.latin).localeCompare(String(b.latin)),cmpS=(a,b)=>so==='fav'?(Number(Fav.has(b.sid))-Number(Fav.has(a.sid)))||byName(a,b):so==='recent'?b.updated-a.updated:so==='verdict'?(b.m.verdict||0)-(a.m.verdict||0)||byName(a,b):so==='no'?a.created-b.created:so==='latin'?byLat(a,b):so==='sowH'||so==='spc'?brRngCmp(a,b,so==='sowH'?'sowHarvest':'spacing'):byName(a,b);
   L.sort((a,b)=>q&&(so==='az'||so==='fit')?brRank(a,q)-brRank(b,q)||cmpS(a,b):cmpS(a,b));
   let groups=null,low=0,lowShown=0;
   if(mode==='site'){
@@ -188,7 +203,7 @@ function brFilterPanel(){
   const ls=(state.lists||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   let h='<div class="ab-fpanel"><div class="ab-frow">'+brChip('★ '+tr('Only my favourites','Bara mina favoriter','Alleen mijn favorieten'),f.fav,' data-act="br-fav"')+'<button type="button" class="ab-btn ab-btn-quiet" data-act="br-clear">'+esc(tr('Clear all','Rensa allt','Alles wissen'))+'</button></div>';
   h+=BR_SETS.filter(a=>BR_MAIN.indexOf(a[0])>=0).map(a=>brFilterGroup(a,true)).join('');
-  const moreN=BR_SETS.filter(a=>BR_MAIN.indexOf(a[0])<0&&f.sets[a[0]].length).length+(f.caut.length?1:0)+(f.inv?1:0)+(f.edib?1:0)+(f.verdict?1:0)+(f.list?1:0);
+  const moreN=BR_SETS.filter(a=>BR_MAIN.indexOf(a[0])<0&&f.sets[a[0]].length).length+(f.caut.length?1:0)+(f.inv?1:0)+(f.edib?1:0)+(f.verdict?1:0)+(f.list?1:0)+brRngN();
   h+='<button type="button" class="ab-morefilters" data-act="br-more" aria-expanded="'+AB_BR.more+'">'+esc(tr('More filters','Fler filter','Meer filters'))+(moreN?' <b class="ab-count">'+moreN+'</b>':'')+' <span aria-hidden="true">'+(AB_BR.more?'▴':'▾')+'</span></button>';
   if(AB_BR.more){
     h+=BR_SETS.filter(a=>BR_MAIN.indexOf(a[0])<0).map(a=>brFilterGroup(a,false)).join('');
@@ -196,6 +211,8 @@ function brFilterPanel(){
     h+=brFold('inv',tr('Invasive risk (Sweden)','Invasionsrisk (Sverige)','Invasierisico (Zweden)'),f.inv?1:0,sel('inv',[['',tr('Any','Alla','Alle')],['nohigh',tr('Leave out high risk','Uteslut hög risk','Hoog risico weglaten')],['none',tr('Only species with no risk','Bara arter utan risk','Alleen soorten zonder risico')]],f.inv));
     h+=brFold('edib',tr('Edibility at least','Ätlighet minst','Eetbaarheid minstens'),f.edib?1:0,sel('edib',[[0,tr('Any','Alla','Alle')]].concat([1,2,3,4,5].map(v=>[v,v+' / 5'])),f.edib));
     h+=brFold('verdict',tr('Use it? at least','Använda? minst','Gebruiken? minstens'),f.verdict?1:0,sel('verdict',[[0,tr('Any','Alla','Alle')]].concat([2,3,4,5].map(v=>[v,v+' / 5'])),f.verdict));
+    h+=BR_RNG.map(x=>{const [a,b]=brRngGet(x[0]),bx=(i,v,ph)=>'<input type="number" inputmode="decimal" min="0" step="any" data-brrng="'+x[0]+'" data-end="'+i+'" value="'+(v==null?'':v)+'" placeholder="'+esc(ph)+'" aria-label="'+esc(tr(x[1],x[2],x[3])+': '+ph)+'">';
+      return brFold('rng-'+x[0],tr(x[1],x[2],x[3]),a!=null||b!=null?1:0,'<div class="ab-rngf">'+bx(0,a,tr('from','från','van'))+'<span aria-hidden="true">–</span>'+bx(1,b,tr('to','till','tot'))+'</div><p class="ab-note">'+esc(tr('One number: species whose value or range includes it. Two numbers: ranges that overlap. Species without a value are left out.','Ett tal: arter vars värde eller intervall omfattar det. Två tal: intervall som överlappar. Arter utan värde utelämnas.','Eén getal: soorten waarvan de waarde of het bereik het omvat. Twee getallen: bereiken die overlappen. Soorten zonder waarde vallen weg.'))+'</p>')}).join('');
     h+=brFold('list',tr('From list','Från lista','Uit lijst'),f.list?1:0,sel('list',[['',tr('All species','Alla arter','Alle soorten')]].concat(ls.map(l=>[l.id,(l.name||'–')+' ('+(l.sids||[]).length+')'])),f.list));
     h+=brFold('opts',tr('Options','Alternativ','Opties'),0,'<div class="ab-optcol">'+opt('cv',tr('Show cultivars under each species','Visa sorter under varje art','Cultivars onder elke soort tonen'))+opt('strict',tr('Hide species without data for these filters','Dölj arter som saknar uppgifter för dessa filter','Soorten zonder gegevens voor deze filters verbergen'))+
       opt('ann',tr('Ignore growing zones for annuals','Bortse från odlingszoner för ettåriga','Groeizones negeren voor eenjarigen'))+opt('obs',tr('Include observations in the search','Sök även i observationer','Ook in waarnemingen zoeken'))+'</div>');
@@ -254,6 +271,7 @@ function brActiveChips(){
   if(f.fav)out.push(['fav','','',tr('Favourites','Favoriter','Favorieten')]);
   if(f.list){const L=listById(f.list);out.push(['list','','',tr('List: ','Lista: ','Lijst: ')+(L?L.name:'')])}
   if(f.inv)out.push(['inv','','',tr('Invasive risk','Invasionsrisk','Invasierisico')]);if(f.edib)out.push(['edib','','',tr('Edibility ≥ ','Ätlighet ≥ ','Eetbaarheid ≥ ')+f.edib]);if(f.verdict)out.push(['verdict','','',tr('Use it? ≥ ','Använda? ≥ ','Gebruiken? ≥ ')+f.verdict]);
+  BR_RNG.forEach(x=>{if(brRngGet(x[0]).some(v=>v!=null))out.push(['rng',x[0],'',tr(x[1],x[2],x[3]).replace(/ \(.*\)$/,'')+': '+brRngTxt(x[0])+(x[0]==='spacing'?' cm':' '+tr('days','dagar','dagen'))])});
   return out;
 }
 const brActiveHTML=lead=>{const A=brActiveChips();if(!A.length)return '';return '<div class="ab-active"><span class="ab-note">'+esc(lead)+'</span> '+A.map(x=>'<button type="button" class="ab-chip ab-xchip" data-act="br-rm" data-t="'+x[0]+'" data-g="'+esc(x[1])+'" data-v="'+esc(x[2])+'" aria-label="'+esc(tr('Remove filter ','Ta bort filtret ','Filter verwijderen ')+x[3])+'">'+esc(x[3])+' ✕</button>').join('')+' <button type="button" class="ab-btn ab-btn-quiet" data-act="br-mode" data-k="filter">'+esc(tr('Edit filters','Ändra filter','Filters bewerken'))+'</button></div>'};
@@ -267,9 +285,9 @@ function abBrowse(){
   const seg=abSeg([['all',tr('All species','Alla arter','Alle soorten')],['site',tr('Fit a site','Passa en plats','Past bij een plek')],['filter',tr('Filter','Filtrera','Filteren')]],mode,'data-brmode');
   const search='<label class="ab-search"><span class="sr">'+esc(tr('Search by name','Sök på namn','Zoeken op naam'))+'</span>'+abIcon('browse',18)+'<input type="search" id="abBrQ" value="'+esc(AB_BR.q)+'" placeholder="'+esc(tr('Name in Swedish, English or Latin','Namn på svenska, engelska eller latin','Naam in het Nederlands, Engels of Latijn'))+'" aria-describedby="abBrQh" autocomplete="off" enterkeyhint="search"><span id="abBrQh" class="sr">'+esc(tr('Latin, English, Swedish or Dutch; no accents needed','Latin, svenska, engelska eller nederländska; accenter behövs inte','Latijn, Nederlands, Engels of Zweeds; accenten zijn niet nodig'))+'</span></label>';
   const menuX=lap?'':'<button type="button" role="menuitemradio" aria-checked="'+(view==='cards')+'" data-brview="cards">'+esc(tr('Show as cards','Visa som kort','Toon als kaarten'))+'</button><button type="button" role="menuitemradio" aria-checked="'+(view==='list')+'" data-brview="list">'+esc(tr('Show as list','Visa som lista','Toon als lijst'))+'</button>'+
-    (mode==='site'?[['fav','★ '+tr('Sort: favourites first','Sortera: favoriter först','Sorteren: favorieten eerst')]]:[]).concat([['latin',tr('Sort: Latin name','Sortera: latinskt namn','Sorteren: Latijnse naam')],['recent',tr('Sort: recent','Sortera: senast','Sorteren: recent')],['verdict',tr('Sort: Use it?','Sortera: Använda?','Sorteren: Gebruiken?')],['no',tr('Sort: number','Sortera: nummer','Sorteren: nummer')]]).map(o=>'<button type="button" role="menuitemradio" aria-checked="'+(so===o[0])+'" data-brsort="'+o[0]+'">'+esc(o[1])+'</button>').join('');
+    (mode==='site'?[['fav','★ '+tr('Sort: favourites first','Sortera: favoriter först','Sorteren: favorieten eerst')]]:[]).concat([['latin',tr('Sort: Latin name','Sortera: latinskt namn','Sorteren: Latijnse naam')],['recent',tr('Sort: recent','Sortera: senast','Sorteren: recent')],['verdict',tr('Sort: Use it?','Sortera: Använda?','Sorteren: Gebruiken?')],['sowH',tr('Sort: sow to harvest, shortest first','Sortera: sådd till skörd, kortast först','Sorteren: zaai tot oogst, kortst eerst')],['spc',tr('Sort: spacing, smallest first','Sortera: plantavstånd, minst först','Sorteren: plantafstand, kleinst eerst')],['no',tr('Sort: number','Sortera: nummer','Sorteren: nummer')]]).map(o=>'<button type="button" role="menuitemradio" aria-checked="'+(so===o[0])+'" data-brsort="'+o[0]+'">'+esc(o[1])+'</button>').join('');
   const sortSel='<span class="ab-sort">'+(lap?'<span class="ab-sortlab">'+esc(tr('Sort','Sortera','Sorteren'))+'</span>':'')+(mode==='site'?brChip(tr('Best fit','Bäst passning','Beste match'),so==='fit',' data-brsort="fit" title="'+esc(tr('Winter, soil, moisture and light that fit first, then the most complete sheets','Vinter, jord, fukt och ljus som passar först, sedan de mest ifyllda bladen','Winter, grond, vocht en licht die passen eerst, dan de meest ingevulde bladen'))+'"'):'')+brChip(tr('A–Z','A–Ö','A–Z'),so==='az',' data-brsort="az"')+(lap||mode!=='site'?brChip('★ '+tr('Favourites','Favoriter','Favorieten'),so==='fav',' data-brsort="fav"'):'')+
-    (lap?'<select data-brsortsel aria-label="'+esc(tr('Sort','Sortera','Sorteren'))+'"><option value="">'+esc(tr('More…','Mer…','Meer…'))+'</option>'+[['latin',tr('Latin name','Latinskt namn','Latijnse naam')],['recent',tr('Recent','Senast','Recent')],['verdict',tr('Use it?','Använda?','Gebruiken?')],['no',tr('No.','Nr','Nr.')]].map(o=>'<option value="'+o[0]+'"'+(so===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>'+
+    (lap?'<select data-brsortsel aria-label="'+esc(tr('Sort','Sortera','Sorteren'))+'"><option value="">'+esc(tr('More…','Mer…','Meer…'))+'</option>'+[['latin',tr('Latin name','Latinskt namn','Latijnse naam')],['recent',tr('Recent','Senast','Recent')],['verdict',tr('Use it?','Använda?','Gebruiken?')],['sowH',tr('Sow to harvest','Sådd till skörd','Zaai tot oogst')],['spc',tr('Spacing','Plantavstånd','Plantafstand')],['no',tr('No.','Nr','Nr.')]].map(o=>'<option value="'+o[0]+'"'+(so===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select>'+
     abSeg([['cards',tr('Cards','Kort','Kaarten')],['list',tr('List','Lista','Lijst')]],view,'data-brview'):'')+
     '<span class="ab-bmenuw"><button type="button" class="ab-btn ab-btn-quiet ab-iconbtn" data-act="br-menu" aria-haspopup="menu" aria-expanded="'+AB_BR.menu+'" aria-label="'+esc(tr('Print, export, calendar','Skriv ut, exportera, kalender','Afdrukken, exporteren, kalender'))+'">'+abIcon('dots',20)+'</button>'+
     '<span class="ab-menu ab-bmenu" role="menu"'+(AB_BR.menu?'':' hidden')+'>'+menuX+'<button type="button" role="menuitem" data-act="br-print">'+esc(tr('Print all shown','Skriv ut alla som visas','Alle getoonde afdrukken'))+' ('+L.length+')</button><button type="button" role="menuitem" data-act="br-exp-sheets">'+esc(tr('Export all shown: sheets (.html)','Exportera alla som visas: blad (.html)','Alle getoonde exporteren: fiches (.html)'))+'</button>'+
@@ -383,7 +401,7 @@ document.addEventListener('click',e=>{
   if(act==='br-mode'){AB_BR.sheet=false;abBrowseMode(a.dataset.k);return}
   if(act==='br-fav'){AB_BR.f.fav=!AB_BR.f.fav;brSave();abBrowse();return}
   if(act==='br-clear'){const keep={cv:AB_BR.f.cv,ann:AB_BR.f.ann,obs:AB_BR.f.obs,strict:AB_BR.f.strict,wishLoose:AB_BR.f.wishLoose};AB_BR.f=Object.assign(brFDefault(),keep);brSave();abBrowse();return}
-  if(act==='br-rm'){const t=a.dataset.t,f=AB_BR.f;if(t==='f'){const S=f.sets[a.dataset.g],i=S.indexOf(a.dataset.v);if(i>=0)S.splice(i,1)}else if(t==='caut'){f.caut=f.caut.filter(k=>k!==a.dataset.v)}else if(t==='fav')f.fav=false;else if(t==='list')f.list='';else if(t==='inv')f.inv='';else if(t==='edib')f.edib=0;else if(t==='verdict')f.verdict=0;brSave();abBrowse();return}
+  if(act==='br-rm'){const t=a.dataset.t,f=AB_BR.f;if(t==='f'){const S=f.sets[a.dataset.g],i=S.indexOf(a.dataset.v);if(i>=0)S.splice(i,1)}else if(t==='caut'){f.caut=f.caut.filter(k=>k!==a.dataset.v)}else if(t==='fav')f.fav=false;else if(t==='list')f.list='';else if(t==='inv')f.inv='';else if(t==='edib')f.edib=0;else if(t==='verdict')f.verdict=0;else if(t==='rng'){f.rng=Object.assign({},f.rng);delete f.rng[a.dataset.g]}brSave();abBrowse();return}
   if(act==='br-more'){AB_BR.more=!AB_BR.more;abBrowse();return}
   if(act==='br-fold'){AB_BR.open[a.dataset.k]=!AB_BR.open[a.dataset.k];abBrowse();return}
   if(act==='br-unfold'){if(a.dataset.k==='no')AB_BR.poor=true;else AB_BR.unk=true;abBrowse();return}
@@ -419,6 +437,7 @@ document.addEventListener('change',e=>{
   if(t.dataset.brsel){const sid=t.dataset.brsel;if(t.checked)AB_BR.sel.add(sid);else AB_BR.sel.delete(sid);abBrowse();return}
   if(t.dataset.bropt){AB_BR.f[t.dataset.bropt]=t.checked;brSave();abBrowse();return}
   if(t.dataset.act==='br-limit'){AB_BR.limit=t.checked;brSave();abBrowse();return}
+  if(t.dataset.brrng){const k=t.dataset.brrng,i=Number(t.dataset.end),f=AB_BR.f;f.rng=Object.assign({},f.rng);const r=(f.rng[k]||[null,null]).slice();const v=t.value.trim().replace(',','.');r[i]=v===''||!isFinite(Number(v))?null:Number(v);if(r[0]==null&&r[1]==null)delete f.rng[k];else f.rng[k]=r;AB_BR.n=60;AB_BR.pos=null;brSave();abBrowse();return}
   if(t.dataset.brsel2){const k=t.dataset.brsel2;AB_BR.f[k]=k==='edib'||k==='verdict'?Number(t.value):t.value;brSave();abBrowse();return}
   if(t.hasAttribute('data-brsortsel')){if(t.value){brSetSort(t.value);abBrowse()}return}
   if(t.dataset.act==='br-low'){AB_BR.low=t.checked;AB_BR.n=60;AB_BR.pos=null;brSave();abBrowse();return}

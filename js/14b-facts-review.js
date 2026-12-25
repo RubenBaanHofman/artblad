@@ -18,8 +18,9 @@ const FIELDS = {
   cal2:   { label:'Flowering months', kind:'multi', opts:MON12 },
   cal3:   { label:'Harvest / fruit months', kind:'multi', opts:MON12 },
   cal4:   { label:'Prune / cut months', kind:'multi', opts:MON12 },
-  spacing:{ label:'Planting spacing', kind:'num', hint:'centimetres (herbaceous plants)' },
-  sowHarvest:{ label:'Sow to harvest', kind:'num', hint:'days' },
+  // 2.17.8: a single number or a range {min, max} (Artie's ranges handoff, 2026-12-25)
+  spacing:{ label:'Planting spacing', kind:'range', hint:'centimetres (herbaceous plants)' },
+  sowHarvest:{ label:'Sow to harvest', kind:'range', hint:'days' },
   szone:  { label:'Swedish zone', kind:'text', hint:'a number 0 to 8, or a range such as 1-4', re:/^[0-8](-[0-8])?$/ },
   // 2.17.4: fields Plantuse rows bring (options from the app's own lists, so keys always match)
   uses:   { label:'Uses', kind:'multi', opts:[...new Map([...USES_W, ...USES_H].map(o => [o.k, o.en])).entries()] },
@@ -40,7 +41,7 @@ const h = (tag, attrs, ...kids) => {
   for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
   return e;
 };
-const fmt = v => v == null ? '' : Array.isArray(v) ? v.join(', ') : String(v);
+const fmt = v => v == null ? '' : factTxt(v); // 2.17.8: {min, max} shows as "70–90" 
 const safeU = u => /^https?:\/\//i.test(String(u || '')) ? u : null;
 const say = m => toast(m, 'err');
 
@@ -257,6 +258,15 @@ function editorFor(row, def) {
     box.append(...cbs.map(x => x[2]));
     get = () => { const v = cbs.filter(x => x[1].checked).map(x => x[0]); return v.length ? v : null; };
     box.set = v => cbs.forEach(x => { x[1].checked = Array.isArray(v) && v.includes(x[0]); });
+  } else if (def.kind === 'range') {
+    // "from" alone = a single number; "from" and "to" = {min, max}; "to" lower than "from" is refused.
+    const a = h('input', { type:'number', step:'any', min:'0', placeholder:'from', 'aria-label':def.label + ': from' }), b = h('input', { type:'number', step:'any', min:'0', placeholder:'to (optional)', 'aria-label':def.label + ': to (optional)' });
+    const put = v => { a.value = typeof v === 'number' ? v : v && typeof v === 'object' ? (v.min != null ? v.min : v.max) : ''; b.value = v && typeof v === 'object' && v.min != null ? v.max : ''; };
+    put(init);
+    box.append(a, h('span', { 'aria-hidden':'true' }, ' – '), b, h('span', { class:'fr-hint' }, def.hint));
+    get = () => { const x = parseFloat(a.value), y = b.value.trim() === '' ? null : parseFloat(b.value);
+      if (!Number.isFinite(x) || x <= 0) return null; if (y == null || y === x) return x; if (!Number.isFinite(y) || y < x) return null; return { min:x, max:y }; };
+    box.set = put;
   } else if (def.kind === 'num') {
     const i = h('input', { type:'number', step:'any', min:'0' }); if (typeof init === 'number') i.value = init;
     box.append(i, h('span', { class:'fr-hint' }, def.hint));

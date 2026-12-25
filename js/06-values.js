@@ -4,7 +4,8 @@
 /* ---------- value text in the chosen language ---------- */
 const MON_SV=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
 const MON_NL=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
-function vtl(d,v,form,lang){
+function vtl(d,v,form,lang,m){
+  if(d&&RNG[d.k]&&m&&rngLo(m,d.k)!=null)return fmtRng(d.k,rngVal(m,d.k),unitOf(d,form)); // 2.17.8
   const pick=o=>lang==='sv'?o.sv:lang==='en'?o.en:lang==='nl'?nl(o.en):o.en+' / '+o.sv;
   if(Array.isArray(v)){
     if(d.t==='cal')return v.slice().sort((a,b)=>a-b).map(n=>lang==='sv'?MON_SV[n-1]:lang==='nl'?MON_NL[n-1]:MONTH_NAMES[n-1]).join(', ');
@@ -48,7 +49,7 @@ function sheetCardHTML(s,lang,src,z){
   const m=s.m,w=s.form==='w',L=(en,sv)=>esc(lang==='sv'?sv:lang==='en'?en:lang==='nl'?nl(en):en+' · '+sv);
   const P=(opts,k)=>{const a=[].concat(m[k]==null?[]:m[k]),h=opts.filter(o=>a.indexOf(o.k)>=0);return h.length?'<div class="pl">'+h.map(o=>'<span>'+(k==='light'&&SIC[o.k]?SIC[o.k]:'')+L(o.en,o.sv)+'</span>').join('')+'</div>':''};
   const KV=(en,sv,v)=>v?'<div class="pkv"><u>'+L(en,sv)+'</u><b>'+v+'</b></div>':'';
-  const T=k=>m[k]?esc(m[k]):'',N=(k,u)=>m[k]!=null&&m[k]!==''?(LEN_KEYS.indexOf(k)>=0?esc(fmtLen(m[k])):esc(m[k])+' '+(u||unitOf(DEF[k],s.form)||'')):'';
+  const T=k=>m[k]?esc(m[k]):'',N=(k,u)=>m[k]!=null&&m[k]!==''?(RNG[k]?esc(fmtRng(k,rngVal(m,k),u||unitOf(DEF[k],s.form))):LEN_KEYS.indexOf(k)>=0?esc(fmtLen(m[k])):esc(m[k])+' '+(u||unitOf(DEF[k],s.form)||'')):'';
   const DD=n=>'<span class="pdd">'+[1,2,3,4,5].map(i=>'<i'+(i<=n?' class="on"':'')+'></i>').join('')+'</span>';
   const size=esc(fmtSize(m.height,m.spread));
   const nat=esc(fmtSize(m.nativeH,m.nativeW));
@@ -75,9 +76,9 @@ function sheetCardHTML(s,lang,src,z){
 function sheetList(s,lang,src){
   const m=s.m,w=s.form==='w',L=(en,sv)=>esc(lang==='sv'?sv:lang==='en'?en:lang==='nl'?nl(en):en+' · '+sv);
   const skip=['en','sv','nl','cultivar','status','photo','type','verdict','invasive','family'];
-  const secs=SEC.map(sec=>{const rows=sec.f.filter(d=>(!d.only||d.only===s.form)&&skip.indexOf(d.k)<0&&!isEmpty(m[d.k])).map(d=>{
+  const secs=SEC.map(sec=>{const rows=sec.f.filter(d=>(!d.only||d.only===s.form)&&skip.indexOf(d.k)<0&&!d.minOf&&!isEmpty(m[d.k])).map(d=>{
       const lab=d.t==='cal'?CAL_LAB[d.k][s.form]:[d.en,d.sv||d.en];
-      return '<div><u>'+L(lab[0],lab[1])+':</u> '+esc(vtl(d,m[d.k],s.form,lang))+'</div>'}).join('');
+      return '<div><u>'+L(lab[0],lab[1])+':</u> '+esc(vtl(d,m[d.k],s.form,lang,m))+'</div>'}).join('');
     return rows?'<h5>'+L(sec.en,sec.sv)+'</h5>'+rows:''}).join('');
   return '<section class="acs sl'+(w?'':' herb')+'">'+sheetHead(s,lang,src)+'<div class="lst">'+(secs||'<span class="none">'+L('Nothing recorded yet.','Inget registrerat ännu.')+'</span>')+'</div>'+
     '<div class="ft"><span>'+L('Only filled-in facts are shown.','Endast ifyllda uppgifter visas.')+'</span><span>'+L('Updated','Uppdaterad')+' '+esc(s.updatedDate||'')+'</span></div></section>';
@@ -107,10 +108,10 @@ function sheetFront(s,lang,src){
     F('Native habitat','Miljö',(m.habitat==null?m.habitat:m.habitat+st('habitat')))+'<div class="two">'+F('Native H','Höjd',(fmtLen(m.nativeH)+st('nativeH')))+F('Native W','Bredd',(fmtLen(m.nativeW)+st('nativeW')))+'</div>'+F('Range / notes','Utbredning',(m.range==null?m.range:m.range+st('range')))+'</div>';
   const b2='<div class="bx">'+H('2 Size & form','Storlek & form')+
     G(w?'crown':'habit',w?CROWN:HABIT,w?3:4)+
-    '<div class="two">'+F('Height','Höjd',(fmtLen(m.height)+st('height')))+F('Spread','Bredd',(fmtLen(m.spread)+st('spread')))+(w?'':F('Spacing','Avstånd',(fmtLen(m.spacing)+st('spacing'))))+'</div>'+
+    '<div class="two">'+F('Height','Höjd',(fmtLen(m.height)+st('height')))+F('Spread','Bredd',(fmtLen(m.spread)+st('spread')))+(w?'':F('Spacing','Avstånd',(fmtRng('spacing',rngVal(m,'spacing'))+st('spacing'))))+'</div>'+
     LR('Roots','Rötter',G('roots',w?ROOTS_W:ROOTS_H,4))+
     (w?LR('Foliage','Lövverk',G('leaf',LEAF,3)):LR('Dormant','Vilar',G('dormant',DORM,3)))+
-    '<div class="two">'+F('Lifespan','Livslängd',(m.lifespan==null?m.lifespan:m.lifespan+st('lifespan')),'yr')+(w?F('First yield','Första skörd',(m.firstYield==null?m.firstYield:m.firstYield+st('firstYield')),'yr'):F('Sow→harvest','Sådd→skörd',(m.sowHarvest==null?m.sowHarvest:m.sowHarvest+st('sowHarvest')),'d'))+'</div>'+F('Main product','Produkt',(m.product==null?m.product:m.product+st('product')))+'</div>';
+    '<div class="two">'+F('Lifespan','Livslängd',(m.lifespan==null?m.lifespan:m.lifespan+st('lifespan')),'yr')+(w?F('First yield','Första skörd',(m.firstYield==null?m.firstYield:m.firstYield+st('firstYield')),'yr'):F('Sow→harvest','Sådd→skörd',(m.sowHarvest==null?m.sowHarvest:fmtRng('sowHarvest',rngVal(m,'sowHarvest'))+st('sowHarvest')),'d'))+'</div>'+F('Main product','Produkt',(m.product==null?m.product:m.product+st('product')))+'</div>';
   const moist='<div class="cg" style="--n:5">'+[1,2,3,4,5].map(n=>'<span class="c'+(m.moist===n?' on':'')+'"><i></i><span class="t">'+(n===1?L('dry','torr'):n===5?L('wet','blöt'):n)+'</span></span>').join('')+'</div>';
   const b3='<div class="bx">'+H('3 Site & tolerance','Plats')+
     LR('Light','Ljus',G('light',LIGHT,3))+LR('Moisture','Fukt',moist)+LR('Soil','Jord',G('soil',SOIL,4))+LR('pH','pH',G('ph',PH,3))+LR('Tolerates','Tål',G('tol',TOL,3))+

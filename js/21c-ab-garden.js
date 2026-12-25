@@ -39,12 +39,31 @@ function abPlantRows(g){
   });
   return h;
 }
+// 2.17.7: species with something still to plant in a garden: planned planting records, and plant shapes in the
+// garden's plans (not archived) that are not linked to a planting record yet.
+function abPlantDue(g){
+  const out=new Set();
+  pjPlantings(g.id).forEach(p=>{if(!isEnc(p)&&p.status==='planned'&&p.sid)out.add(p.sid)});
+  (typeof mpPlans==='function'?mpPlans(g.id):[]).filter(x=>x.status!=='archived').forEach(pl=>(pl.shapes||[]).forEach(sh=>{if(sh&&sh.sid&&!sh.plantingId)out.add(sh.sid)}));
+  return out;
+}
+// Names for "Plant:" this month: calendar rows still to plant, plus species only drawn in a plan (no record yet).
+function abPlantNowNames(g,rows,mo){
+  const due=abPlantDue(g),seen=new Set(),out=[];
+  rows.forEach(r=>{if((r.planned||due.has(r.s.sid))&&abCalMonths(r.x,'cal1').indexOf(mo)>=0){out.push(r.name);seen.add(r.s.sid)}});
+  rows.forEach(r=>seen.add(r.s.sid));
+  due.forEach(sid=>{if(seen.has(sid))return;const x=bySid.get(sid);if(x&&abCalMonths(x,'cal1').indexOf(mo)>=0)out.push(dispName(x))});
+  return out;
+}
 function abMonthHTML(g){
   const s=AB_SUM.get(g.id),mo=new Date().getMonth()+1,MN=tr(MONTHS_EN[mo-1],MONTHS_SV[mo-1],MONTHS_NL[mo-1]);
   let groups={};
   if(s&&Array.isArray(s.month))s.month.forEach(r=>{(groups[r.what]=groups[r.what]||new Set()).add(r.sid)});
   else{const own=pjPlantings(g.id).filter(p=>!isEnc(p)&&['alive','struggling','thriving'].indexOf(p.status||'alive')>=0);
     [['plant','cal1'],['flower','cal2'],['harvest','cal3'],['prune','cal4']].forEach(([w,k])=>own.forEach(p=>{const x=bySid.get(p.sid);if(x&&(x.m[k]||[]).indexOf(mo)>=0)(groups[w]=groups[w]||new Set()).add(p.sid)}))}
+  // 2.17.7: "Plant or sow" only for what is still to be planted: planned records and plan shapes not marked planted.
+  // A species that is only in the garden as planted plants gets no planting reminder (Ruben, 25 Dec).
+  delete groups.plant;{const due=abPlantDue(g);due.forEach(sid=>{const x=bySid.get(sid);if(x&&(x.m.cal1||[]).indexOf(mo)>=0)(groups.plant=groups.plant||new Set()).add(sid)})}
   const planned=pjPlantings(g.id).filter(p=>p.status==='planned');
   const lab={harvest:tr('Harvest','Skörda','Oogsten'),flower:tr('Flowering','Blommar','Bloei'),prune:tr('Prune or cut','Beskär','Snoeien'),plant:tr('Plant or sow','Plantera eller så','Planten of zaaien')};
   const rows=['harvest','flower','prune','plant'].filter(k=>groups[k]&&groups[k].size).map(k=>abRow(esc(lab[k]),[...groups[k]].map(sid=>{const x=bySid.get(sid);return esc(x?dispName(x):sid)}).join(', ')));

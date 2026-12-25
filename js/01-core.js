@@ -2,7 +2,7 @@
 // Part 1 of 22; all parts share one scope and load in order from index.html (see js/README.md).
 'use strict';
 // The version shown on Home. Also change ?v= on every script tag in index.html (dev/check_version.py checks this).
-const APP_VERSION='2.17.6';
+const APP_VERSION='2.17.7';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -84,12 +84,15 @@ const SEC=[
   D('height','num','Height','Höjd',{unit:{w:'m',h:'cm'}}),
   D('spread','num','Spread','Bredd',{unit:{w:'m',h:'cm'}}),
   D('spacing','num','Planting spacing','Plantavstånd',{unit:'cm',only:'h'}),
+  // 2.17.8 (Ruben 25 Dec): lower end of a range; the field above stays the upper end (or the single value).
+  D('spacingMin','num','Planting spacing, from','Plantavstånd, från',{unit:'cm',only:'h',hide:1,minOf:'spacing'}),
   D('roots','multi','Roots','Rötter',{o:{w:ROOTS_W,h:ROOTS_H}}),
   D('leaf','single','Foliage','Lövverk',{o:LEAF,only:'w'}),
   D('dormant','single','Dormant in','Vilar',{o:DORM,only:'h'}),
   D('lifespan','num','Lifespan','Livslängd',{unit:'yr'}),
   D('firstYield','num','First yield after','Första skörd efter',{unit:'yr',only:'w'}),
   D('sowHarvest','num','Sow to harvest','Sådd till skörd',{unit:'days',only:'h'}),
+  D('sowHarvestMin','num','Sow to harvest, from','Sådd till skörd, från',{unit:'days',only:'h',hide:1,minOf:'sowHarvest'}),
   D('product','text','Main product','Huvudprodukt'),
   D('asAnnual','multi','Can be grown as','Kan odlas som',{o:O('annual:Annual:Ettårig'),only:'h'})]},
  {id:'site',en:'Site & tolerance',sv:'Plats & tålighet',f:[
@@ -142,7 +145,7 @@ const unitOf=(d,f)=>d.unit&&typeof d.unit==='object'?d.unit[f]:d.unit;
 /* ---------- lengths (2.6.0): stored in centimetres, shown in cm below 2 m and in metres from 2 m ----------
    Entries saved since 2.6.0 carry lu:'cm'. Older entries (and Artie's) used metres for woody height and spread and for
    native size; lenNorm converts those when the data is loaded, so the rest of the app only ever sees centimetres. */
-const LEN_KEYS=['height','spread','nativeH','nativeW','spacing'];
+const LEN_KEYS=['height','spread','nativeH','nativeW','spacing','spacingMin'];
 function lenNorm(e){
   if(!e||e.lu==='cm'||!e.fields)return e;
   const f=e.fields,form=e.form||(f.type?formOf(f.type):'h');
@@ -152,6 +155,27 @@ function lenNorm(e){
 const decSep=()=>state.lang==='en'?'.':',';
 const numTxt=n=>String(Math.round(n*10)/10).replace('.',decSep());
 // One length: "80 cm", "2,5 m". Two lengths (height × spread) share one unit, chosen by the larger.
+/* ---------- ranges (2.17.8, Ruben 25 Dec) ----------
+   "Sow to harvest" and "Planting spacing" can be a range. The existing field holds the upper end (or the single value);
+   <field>Min holds the lower end, only when it is lower. The two always travel together (merge, sources, cultivars). */
+const RNG={spacing:'spacingMin',sowHarvest:'sowHarvestMin'};
+const RNG_MIN=Object.fromEntries(Object.entries(RNG).map(([a,b])=>[b,a]));
+// Lower end of a range, or null for a single value (or no value).
+function rngLo(m,k){const hi=Number(m&&m[k]),lo=Number(m&&m[RNG[k]]);if(!m||isEmpty(m[k])||isEmpty(m[RNG[k]])||!isFinite(hi)||!isFinite(lo)||!(lo>0)||!(lo<hi))return null;return lo}
+// The value a range filter and the "from" sort use: lower end, else the single value.
+function rngFrom(m,k){const lo=rngLo(m,k);if(lo!=null)return lo;const v=Number(m&&m[k]);return m&&!isEmpty(m[k])&&isFinite(v)?v:null}
+// A pair as one value: a number, or {min,max} (the shape Artie uses in src.facts and the staging table).
+function rngVal(m,k){if(!m||isEmpty(m[k]))return null;const lo=rngLo(m,k);return lo==null?m[k]:{min:lo,max:Number(m[k])}}
+const isRngObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&'max' in v;
+// Text for a value of these fields: "70–90 days", "30–40 cm", "1.5–2.5 m"; a single value as before.
+function fmtRng(k,v,unit){
+  const one=x=>LEN_KEYS.indexOf(k)>=0?fmtLen(x):numTxt(Number(x))+(unit?' '+unit:'');
+  if(!isRngObj(v))return v==null||v===''?'':one(v);
+  if(LEN_KEYS.indexOf(k)>=0){const a=fmtLen(v.min),b=fmtLen(v.max),ua=a.split(' ').pop(),ub=b.split(' ').pop();return ua===ub?a.replace(/ \S+$/,'')+'–'+b:a+'–'+b}
+  return numTxt(Number(v.min))+'–'+numTxt(Number(v.max))+(unit?' '+unit:'');
+}
+// A value from src.facts or the staging table as text (a number, a {min,max} range, a list, a word).
+const factTxt=v=>isRngObj(v)?(v.min!=null?numTxt(Number(v.min))+'–':'')+numTxt(Number(v.max)):Array.isArray(v)?v.join(', '):String(v==null?'':v);
 function fmtLen(cm){const n=Number(cm);if(cm==null||cm===''||!isFinite(n))return '';return Math.abs(n)<200?numTxt(n)+' cm':numTxt(n/100)+' m'}
 function fmtSize(a,b){
   const x=Number(a),y=Number(b),hx=a!=null&&a!==''&&isFinite(x),hy=b!=null&&b!==''&&isFinite(y);if(!hx&&!hy)return '';

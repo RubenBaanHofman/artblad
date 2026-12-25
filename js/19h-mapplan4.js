@@ -77,21 +77,25 @@ function mpExtent(shapes){
 }
 function mpSvgShapes(shapes,o){
   const u=o.u,ill=o.ill,num=o.num||new Map(),sw=mm=>mpF(mm*u),out=[],labels=[];
-  const txt=(v,t,mm,extra)=>labels.push('<text x="'+mpF(v.x)+'" y="'+mpF(-v.y)+'" font-size="'+sw(mm)+'"'+(/text-anchor/.test(extra||'')?'':' text-anchor="middle"')+' dominant-baseline="central" stroke="#fff" stroke-width="'+sw(mm*.28)+'" paint-order="stroke" stroke-linejoin="round"'+(extra||'')+'>'+mpXmlEsc(t)+'</text>');
+  // 2.17.7: labels are collected with their shape and placed together at the end (mpLblSolve, part 19f): no overlaps,
+  // inside the shape where it is big enough, smaller text before a label is left out.
+  const lq=[];
+  const txt=(v,t,mm,extra,reg)=>lq.push({v,t:String(t),mm,extra:(extra||'').replace(/ text-anchor="[^"]*"/,''),reg:reg||null,start:/text-anchor="start"/.test(extra||'')});
+  const polyReg=P=>({t:'poly',P:P.map(p=>({x:p.x,y:-p.y}))});
   const order=['zone','block','water','bed','structure','path','pline','support','plant','measure','note'];
   shapes.slice().sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)).forEach(s=>{
     const k=MPK[s.kind];if(!k)return;const pts=mpPts(s);
     if(k.g==='Polygon'&&pts.length>2){
       const st={block:ill?['#c9b28a',.9,'#7a5a32']:['#8a6a3e',.15,'#8a6a3e'],bed:ill?['#b48c5e',1,'#6d4a2a']:['#8a5a2b',.18,'#8a5a2b'],zone:['#3a76c4',.05,'#3a76c4'],structure:ill?['#9a9a9a',1,'#4a4a4a']:['#6b6b6b',.3,'#6b6b6b'],water:ill?['#86c0e8',1,'#2f7fbf']:['#3d8fd1',.3,'#3d8fd1']}[s.kind];
       out.push('<polygon points="'+pts.map(mpPP).join(' ')+'" fill="'+st[0]+'" fill-opacity="'+st[1]+'" stroke="'+st[2]+'" stroke-width="'+sw(s.kind==='zone'?.35:.3)+'"'+(s.kind==='zone'?' stroke-dasharray="'+sw(2)+' '+sw(1.4)+'"':'')+' stroke-linejoin="round"/>');
-      if(s.name)txt(mpXY(mpInner(pts)),s.name,3,' font-weight="600"');
+      if(s.name)txt(mpXY(mpInner(pts)),s.name,3,' font-weight="600"',polyReg(pts.map(mpXY)));
     }else if(s.kind==='pline'&&pts.length>1){
       const P=pts.map(mpXY),w=mpLineW(s),Lf=mpOffset(P,w/2),R=mpOffset(P,-w/2).reverse(),c=MP_TYPEC[mpPlantType(s)]||'#5d8a1f';
       out.push('<polygon points="'+Lf.concat(R).map(mpPPv).join(' ')+'" fill="'+(ill?'#c9a77a':'#7cb342')+'" fill-opacity="'+(ill?.85:.25)+'" stroke="'+(ill?'#8d6a43':'#7cb342')+'" stroke-width="'+sw(.2)+'"/>');
       const rows=Number(s.rows)||1,gap=Number(s.gap)||.3,inrow=Number(s.inrow)||.3;
       for(let r=0;r<rows;r++){const Rw=mpOffset(P,(r-(rows-1)/2)*gap);out.push('<polyline points="'+Rw.map(mpPPv).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="'+sw(.25)+'"'+(s.plantingId?'':' stroke-dasharray="'+sw(1)+' '+sw(.7)+'"')+'/>');
         if(inrow/u>=1.6)mpAlong(Rw,inrow,800).forEach(v=>out.push('<circle cx="'+mpF(v.x)+'" cy="'+mpF(-v.y)+'" r="'+mpF(Math.min(inrow*.35,u*1.2))+'" fill="'+c+'" fill-opacity="'+(s.plantingId?.9:.5)+'"/>'))}
-      const n=num.get((s.sid||'?')+'|'+(s.cultivar||''));txt(mpXY(mpMid(pts)),(n?n+' · ':'')+mpLineCount(s)+'×',2.6,' font-weight="600"');
+      const n=num.get((s.sid||'?')+'|'+(s.cultivar||''));txt(mpXY(mpMid(pts)),(n?n+' · ':'')+mpLineCount(s)+'×',2.6,' font-weight="600"',polyReg(Lf.concat(R)));
     }else if(s.kind==='path'&&pts.length>1){const w=Number(s.width)||1,d=pts.map(mpPP).join(' ');
       out.push('<polyline points="'+d+'" fill="none" stroke="#9e9170" stroke-width="'+mpF(w+u*.6)+'" stroke-linecap="round" stroke-linejoin="round"/><polyline points="'+d+'" fill="none" stroke="'+(ill?'#ddd2b4':'#efe8d6')+'" stroke-width="'+mpF(w)+'" stroke-linecap="round" stroke-linejoin="round"/>');
     }else if(s.kind==='support'&&pts.length>1){const d=pts.map(mpPP).join(' ');
@@ -102,11 +106,19 @@ function mpSvgShapes(shapes,o){
       txt(mpXY(mpMid(pts)),mpM(mpLen(pts,false)),2.4,' fill="'+k.c+'"');
     }else if(s.kind==='plant'&&pts[0]){const v=mpXY(pts[0]),r=(mpSpread(s)||.5)/2,c=MP_TYPEC[mpPlantType(s)]||k.c;
       out.push('<circle cx="'+mpF(v.x)+'" cy="'+mpF(-v.y)+'" r="'+mpF(r)+'" fill="'+c+'" fill-opacity="'+(ill?(s.plantingId?.62:.4):.12)+'" stroke="'+(ill?'#2b4a26':c)+'" stroke-width="'+sw(.25)+'"'+(s.plantingId?'':' stroke-dasharray="'+sw(1)+' '+sw(.7)+'"')+'/><circle cx="'+mpF(v.x)+'" cy="'+mpF(-v.y)+'" r="'+sw(.5)+'" fill="'+c+'"/>');
-      const n=num.get((s.sid||'?')+'|'+(s.cultivar||''));if(n)txt({x:v.x,y:v.y-Math.min(r*.5,u*2.2)},String(n),2.6,' font-weight="700"');
+      const n=num.get((s.sid||'?')+'|'+(s.cultivar||''));if(n)txt(v,String(n),2.6,' font-weight="700"',{t:'circle',x:v.x,y:-v.y,r,dot:true});
     }else if(s.kind==='note'&&pts[0]){const v=mpXY(pts[0]);
       out.push('<circle cx="'+mpF(v.x)+'" cy="'+mpF(-v.y)+'" r="'+sw(.8)+'" fill="#555"/>');txt({x:v.x+u*2,y:v.y},'✎ '+String(s.text||s.name||'').slice(0,40),2.2,' text-anchor="start" fill="#333"');
     }
   });
+  const FF='DejaVu Sans,Arial,sans-serif',wOf=(t,mm,b)=>mpLblW(t,100,false,FF,b)/100*mm*u*1.1;
+  const items=lq.map(l=>{const h=l.mm*u*1.3,bold=/font-weight/.test(l.extra),it={x:l.v.x,y:-l.v.y,reg:null,dot:false,sizes:[]};
+    if(l.reg&&l.reg.t==='circle'){it.dot=true;if(l.reg.r>=h)it.reg={t:'circle',x:l.reg.x,y:l.reg.y,r:l.reg.r}}
+    else if(l.reg){it.reg=l.reg;it.span=Math.max(h*6,...l.reg.P.map(p=>Math.hypot(p.x-it.x,p.y-it.y)))}
+    [[1,l.t],[.8,l.t],[.8,l.t.length>9?l.t.slice(0,8)+'…':null]].forEach(([f,t])=>{if(t)it.sizes.push([wOf(t,l.mm*f,bold)+u,h*f,{f,t}])});
+    if(l.start)it.x+=it.sizes[0][0]/2;return it});
+  mpLblSolve(items,u*.3,u*.5).forEach((r,i)=>{if(!r)return;const l=lq[i],mm=l.mm*r.k.f;
+    labels.push('<text x="'+mpF(r.x)+'" y="'+mpF(r.y)+'" font-size="'+sw(mm)+'" text-anchor="middle" dominant-baseline="central" stroke="#fff" stroke-width="'+sw(mm*.28)+'" paint-order="stroke" stroke-linejoin="round"'+l.extra+'>'+mpXmlEsc(r.k.t)+'</text>')});
   return out.join('')+labels.join('');
 }
 // Light grid every 0.5, 1, 2, 5 … m (at least 8 mm apart on paper), for measuring off the print.

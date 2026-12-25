@@ -188,7 +188,8 @@ function abCalHTML(g){
   const chips='<div class="ab-filters" role="group" aria-label="'+esc(tr('Activity','Aktivitet','Activiteit'))+'">'+[['all',tr('All','Alla','Alle'),'']].concat(AB_CALK.map(k=>[k[1],lab(k),k[1]])).map(c=>
     '<button type="button" class="ab-chip" data-act="ab-calact" data-k="'+c[0]+'" aria-pressed="'+(act===c[0])+'">'+(c[2]?'<span class="ab-cal-sw cal-'+c[2]+'"></span>':'')+esc(c[1])+'</button>').join('')+'</div>';
   // "Now:" from the current month, per activity (words, so colour is never the only cue)
-  const now=AB_CALK.map(k=>{const n=rows.filter(r=>abCalMonths(r.x,k[0]).indexOf(mo+1)>=0).map(r=>r.name);return n.length?lab(k)+': '+n.join(', '):''}).filter(Boolean);
+  // 2.17.7: the "Plant" part of "Now:" leaves out species that are only planted (nothing planned or in a plan still to plant).
+  const now=AB_CALK.map(k=>{const n=k[0]==='cal1'?abPlantNowNames(g,rows,mo+1):rows.filter(r=>abCalMonths(r.x,k[0]).indexOf(mo+1)>=0).map(r=>r.name);return n.length?lab(k)+': '+n.join(', '):''}).filter(Boolean);
   const nowTxt=now.length?now.join(' · '):tr('Nothing in your garden this month','Inget i din trädgård den här månaden','Niets in je tuin deze maand');
   const ML=(state.lang==='sv'?MON_SV:state.lang==='nl'?MON_NL:MONTH_NAMES).map(x=>String(x).charAt(0).toUpperCase());
   const head='<div class="ab-cal-row ab-cal-head" aria-hidden="true"><span class="ab-cal-name"></span>'+ML.map((m,i)=>'<span class="ab-cal-m'+(i===mo?' now':'')+'">'+esc(m)+'</span>').join('')+'</div>';

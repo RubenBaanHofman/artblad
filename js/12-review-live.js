@@ -124,11 +124,11 @@ function monthsTxt(v,lang){
 }
 function sheetCv(s,lang){
   if(!s||!s.cvs||!s.cvs.length)return '';
-  const keys=Object.keys(DEF).filter(k=>!CV_SKIP[k]&&SPECIES_ONLY.indexOf(k)<0&&s.cvs.some(c=>!isEmpty(c.own[k]))&&(!DEF[k].only||DEF[k].only===s.form));
+  const keys=Object.keys(DEF).filter(k=>!CV_SKIP[k]&&!DEF[k].minOf&&SPECIES_ONLY.indexOf(k)<0&&s.cvs.some(c=>!isEmpty(c.own[k]))&&(!DEF[k].only||DEF[k].only===s.form));
   const order=Object.keys(DEF);keys.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
   const L=(en,sv)=>esc(lang==='sv'?sv:lang==='nl'?nl(en):en),dash='–',lg=lang==='both'?'en':lang;
   const lab=k=>DEF[k].t==='cal'?L(CAL_LAB[k][s.form][0],CAL_LAB[k][s.form][1]):L(DEF[k].en,DEF[k].sv);
-  const val=(x,k)=>{const v=x.m[k];if(isEmpty(v))return dash;if(DEF[k].t==='cal')return esc(monthsTxt(v,lg));if(DEF[k].t==='scale')return Number(v)===0&&k==='edibility'?L('Inedible','Oätlig'):esc(v+'/5');return esc(vtl(DEF[k],v,s.form,lg))};
+  const val=(x,k)=>{const v=x.m[k];if(isEmpty(v))return dash;if(DEF[k].t==='cal')return esc(monthsTxt(v,lg));if(DEF[k].t==='scale')return Number(v)===0&&k==='edibility'?L('Inedible','Oätlig'):esc(v+'/5');return esc(vtl(DEF[k],v,s.form,lg,x.m))};
   const rows=[s].concat(s.cvs),PER_C=6;
   const kc=keys.length?[]:[[]];for(let i=0;i<keys.length;i+=PER_C)kc.push(keys.slice(i,i+PER_C));
   return kc.map(ks=>fitPages(rows,rs=>'<section class="sheet back tblp'+(s.form==='w'?'':' herb')+'"><div class="band"><span>'+L('CULTIVARS COMPARED','SORTERNA JÄMFÖRDA')+'</span><small><i>'+esc(s.latin)+'</i> · '+esc(s.no)+'</small></div><div class="gwrap"><table class="gtab"><thead><tr><th scope="col">'+L('Cultivar','Sort')+'</th>'+

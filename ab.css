@@ -356,6 +356,8 @@ html[data-ui="new"] a.ab-linkrow{display:flex;flex-direction:row;justify-content
 .ab-optcol{display:flex;flex-direction:column;gap:4px}
 .ab-opt{display:flex;align-items:center;gap:8px;min-height:var(--ab-touch)}
 .ab-climate{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* 2.17.8 range filters (sow to harvest, spacing) */
+.ab-rngf{display:flex;align-items:center;gap:6px}.ab-rngf input{flex:1;min-width:0}.ab-rngf>span{color:var(--ink-muted)}
 .ab-brmap{height:180px;border-radius:10px;border:1px solid var(--line);margin:6px 0;isolation:isolate}
 .ab-bh{font-family:var(--font-display);font-size:22px;font-weight:600;margin:0 0 6px}
 .ab-active{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 var(--space-3)}

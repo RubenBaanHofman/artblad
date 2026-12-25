@@ -11,7 +11,7 @@ function cardHTML(s){
   const P=(opts,k)=>{const a=arr(k),h=opts.filter(o=>a.indexOf(o.k)>=0);return h.length?'<div class="pills'+(inh(k)?' inh':'')+'">'+h.map(o=>'<span class="pill">'+L(o.en,o.sv)+'</span>').join('')+sTag(k)+'</div>':''};
   const KV=(en,sv,v,k)=>v?'<div class="kv'+(k&&inh(k)?' inh':'')+'"><div class="k">'+L(en,sv)+'</div><div class="v">'+v+sTag(k)+'</div></div>':'';
   const T=k=>m[k]?esc(m[k]):'';
-  const N=(k,u)=>m[k]!=null?(LEN_KEYS.indexOf(k)>=0?esc(fmtLen(m[k])):esc(m[k])+' '+(u||unitOf(DEF[k],s.form)||'')):'';
+  const N=(k,u)=>m[k]!=null?(RNG[k]?esc(fmtRng(k,rngVal(m,k),u||unitOf(DEF[k],s.form))):LEN_KEYS.indexOf(k)>=0?esc(fmtLen(m[k])):esc(m[k])+' '+(u||unitOf(DEF[k],s.form)||'')):'';
   const B=(en,sv,inner,sec)=>inner.trim()?'<section class="blk"><h3>'+L(en,sv)+(sec?smark(s.sid,sec):'')+'</h3>'+inner+'</section>':'';
   const typeO=TYPES_ALL.find(o=>o.k===m.type),statO=null/* species Status retired in 2.7.0 */,invO=INV.find(o=>o.k===m.invasive);
   const size=esc(fmtSize(m.height,m.spread));
@@ -28,18 +28,18 @@ function cardHTML(s){
    ['Cautions & sources','Varningar & källor',P(CAUT,'caut')+KV('Sources','Källor',m.sources?T('sources')+smark(s.sid,'sources'):'','sources')]
   ];
   const missing=blocks.filter(b=>!b[2].trim()).map(b=>b[0]);
-  const conf=s.conf.length?'<p class="note"><b>'+L('Entries disagree','Posterna skiljer sig')+'.</b> '+s.conf.map(c=>{const d=DEF[c.k];const f=v=>{if(d.t!=='single')return v;const o=optsOf(d,s.form).find(o=>o.k===v);return o?(lang==='sv'?o.sv:lang==='nl'?nl(o.en):o.en):v};return L(d.en,d.sv)+': '+esc(f(c.cur))+' ('+L('newest','nyast')+'), '+L('earlier','tidigare')+' '+c.olds.map(o=>esc(f(o.v))+' '+esc(o.date||'')).join(', ')}).join('; ')+'. '+L('The newest entry is used.','Den nyaste posten används.')+'</p>':'';
+  const conf=s.conf.length?'<p class="note"><b>'+L('Entries disagree','Posterna skiljer sig')+'.</b> '+s.conf.map(c=>{const d=DEF[c.k];const f=v=>{if(isRngObj(v)||RNG[c.k])return fmtRng(c.k,v,unitOf(d,s.form));if(d.t!=='single')return v;const o=optsOf(d,s.form).find(o=>o.k===v);return o?(lang==='sv'?o.sv:lang==='nl'?nl(o.en):o.en):v};return L(d.en,d.sv)+': '+esc(f(c.cur))+' ('+L('newest','nyast')+'), '+L('earlier','tidigare')+' '+c.olds.map(o=>esc(f(o.v))+' '+esc(o.date||'')).join(', ')}).join('; ')+'. '+L('The newest entry is used.','Den nyaste posten används.')+'</p>':'';
   // Outside sources that differ: one closed line (click to open), then one short line per field.
   const sconf=(()=>{const list=s.sconf||[];if(!list.length)return '';
-    const f=(d,v)=>Array.isArray(v)?v.map(x=>labOf(d,s.form,x)).join(', '):LEN_KEYS.indexOf(d.k)>=0?fmtLen(v):labOf(d,s.form,v);
+    const f=(d,v)=>RNG[d.k]?fmtRng(d.k,v,unitOf(d,s.form)):Array.isArray(v)?v.map(x=>labOf(d,s.form,x)).join(', '):LEN_KEYS.indexOf(d.k)>=0?fmtLen(v):labOf(d,s.form,v);
     const keys=[...new Set(list.map(c=>c.k))],lab=k=>trs(DEF[k].en,DEF[k].sv);
     const head=tr('Outside sources differ on ','Externa källor skiljer sig för ','Externe bronnen wijken af bij ')+keys.length+' '+(keys.length===1?tr('field','fält','veld'):tr('fields','fält','velden'))+' ('+keys.map(lab).join(', ')+')';
     // 2.17.0: an admin may pick the other value where two outside sources differ (not where a person's value is used).
     const adm=SB&&isAdmin(),ref=esc(s.isCv?s.ref:s.sid),picked=k=>((s.srcOf||{})[k]||[]).indexOf('pick')>=0;
-    const used=k=>'<li class="srcused">'+esc(lab(k))+': '+esc(tr('used now','används nu','nu gebruikt'))+' '+esc(((s.srcOf||{})[k]||[]).map(srcShort).join(', '))+' '+esc(f(DEF[k],m[k]))+
+    const used=k=>'<li class="srcused">'+esc(lab(k))+': '+esc(tr('used now','används nu','nu gebruikt'))+' '+esc(((s.srcOf||{})[k]||[]).map(srcShort).join(', '))+' '+esc(f(DEF[k],RNG[k]?rngVal(m,k):m[k]))+
       (adm&&picked(k)?' <button type="button" class="lnk" data-act="src-unpick" data-ref="'+ref+'" data-k="'+esc(k)+'">'+esc(tr('Undo the admin choice','Ångra adminvalet','Keuze van beheerder ongedaan maken'))+'</button>':'')+'</li>';
     const row=(c,i)=>'<li>'+esc(lab(c.k))+': '+esc(srcShort(c.by))+' '+esc(f(DEF[c.k],c.v))+
-      (adm&&!c.people&&c.by!=='pick'&&!sameVal(c.v,m[c.k])?' <button type="button" class="btn sm" data-act="src-pick" data-ref="'+ref+'" data-i="'+i+'">'+esc(tr('Use this value','Använd detta värde','Gebruik deze waarde'))+'</button>':'')+'</li>';
+      (adm&&!c.people&&c.by!=='pick'&&!sameVal(c.v,RNG[c.k]?rngVal(m,c.k):m[c.k])?' <button type="button" class="btn sm" data-act="src-pick" data-ref="'+ref+'" data-i="'+i+'">'+esc(tr('Use this value','Använd detta värde','Gebruik deze waarde'))+'</button>':'')+'</li>';
     const anyAuto=list.some(c=>!c.people);
     return '<details class="note srcnote"'+(anyAuto&&adm?' open':'')+'><summary>'+esc(head)+'</summary><ul>'+keys.filter(k=>list.some(c=>c.k===k&&!c.people)).map(used).join('')+list.map(row).join('')+'</ul><small class="muted">'+esc(tr('The values shown above are used: people’s entries always come first, then the outside sources; where they differ, supplier websites give way to the others unless an admin picks another value.','Värdena ovan används: personers poster går alltid först, sedan de externa källorna; där de skiljer sig får leverantörers webbplatser ge vika för de andra, om inte en admin väljer ett annat värde.','De waarden hierboven worden gebruikt: invoer van mensen gaat altijd voor, dan de externe bronnen; waar die verschillen, wijken websites van leveranciers voor de andere, tenzij een beheerder een andere waarde kiest.'))+'</small></details>'})();
   const img=s.cover?'<img src="'+blobSrc(s.cover)+'" alt="" data-lb="'+s.cover+'">':phIcon(s);
@@ -109,10 +109,25 @@ let lenU={};
 const lenUnit=k=>lenU[k]||lenUnitDefault(k,draftForm);
 function lenShown(k,v){if(v==null||v==='')return '';const n=Number(v);if(!isFinite(n))return String(v);return String(Math.round(n/(lenUnit(k)==='m'?100:1)*1000)/1000)}
 function lenFromInput(k,raw){const t=String(raw==null?'':raw).trim().replace(',','.');if(t==='')return '';const n=Number(t);return isFinite(n)?String(Math.round(n*(lenUnit(k)==='m'?100:1)*10)/10):String(raw)}
-function lenUnitSet(k,u){lenU[k]=u==='m'?'m':'cm';const i=$('#form input[data-k="'+k+'"]');if(i)i.value=lenShown(k,draft[k])}
+function lenUnitSet(k,u){lenU[k]=u==='m'?'m':'cm';const i=$('#form input[data-k="'+k+'"]');if(i)i.value=lenShown(k,draft[k]);if(RNG[k]){const j=$('#form input[data-k="'+RNG[k]+'"]');if(j)j.value=lenShown(k,draft[RNG[k]])}}
 const isOn=(d,k)=>{const v=draft[d.k];return d.t==='multi'||d.t==='cal'?(v||[]).indexOf(k)>=0:v===k};
 const chipBtn=(d,o)=>'<button type="button" class="chip" data-k="'+d.k+'" data-v="'+o.k+'" aria-pressed="'+isOn(d,o.k)+'"><i></i><span>'+labUI(o)+'</span></button>';
+// 2.17.8 (Ruben 25 Dec): "Sow to harvest" and "Planting spacing" take a range: a "from" box (lower end, optional) and the
+// existing box as "to" (upper end, or the single value). One number = fill the existing box only.
+function rngFieldHTML(d){
+  const lbl=trh(d.en,d.sv||d.en),mk=RNG[d.k],len=LEN_KEYS.indexOf(d.k)>=0,u=unitOf(d,draftForm);
+  const box=(k,ph)=>'<input type="number" inputmode="decimal" step="any" min="0" data-k="'+k+'"'+(len?' data-len="1"':'')+' value="'+esc(len?lenShown(d.k,draft[k]):(draft[k]==null?'':draft[k]))+'" placeholder="'+esc(ph)+'" aria-label="'+esc(trs(d.en,d.sv)+': '+ph)+'">';
+  const unit=len?'<select data-lu="'+d.k+'" aria-label="'+esc(tr('Unit','Enhet','Eenheid'))+'"><option value="cm"'+(lenUnit(d.k)==='cm'?' selected':'')+'>cm</option><option value="m"'+(lenUnit(d.k)==='m'?' selected':'')+'>m</option></select>':'<span class="rngu">'+esc(u||'')+'</span>';
+  return '<div class="f"><span class="fl">'+lbl+'</span><span class="lenin rngin">'+box(mk,tr('from','från','van'))+'<span aria-hidden="true">–</span>'+box(d.k,tr('to','till','tot'))+unit+'</span>'+
+    '<span class="hint" data-rngh="'+d.k+'">'+esc(rngHint(d.k))+'</span></div>';
+}
+function rngHint(k){const lo=Number(draft[RNG[k]]),hi=Number(draft[k]);
+  if(!isEmpty(draft[RNG[k]])&&isEmpty(draft[k]))return tr('Fill in “to” too, or move the number there for a single value.','Fyll i ”till” också, eller flytta talet dit för ett enda värde.','Vul ook “tot” in, of zet het getal daar voor één waarde.');
+  if(!isEmpty(draft[RNG[k]])&&!isEmpty(draft[k])&&!(lo<hi))return tr('“From” must be lower than “to”.','”Från” måste vara lägre än ”till”.','“Van” moet lager zijn dan “tot”.');
+  return tr('One number: fill in “to” only.','Ett tal: fyll bara i ”till”.','Eén getal: vul alleen “tot” in.');
+}
 function fieldHTML(d){
+  if(RNG[d.k])return rngFieldHTML(d);
   const lbl=trh(d.en,d.sv||d.en),v=draft[d.k],u=unitOf(d,draftForm);
   if(d.t==='text'&&d.zone)return '<label class="f"><span class="fl">'+lbl+'</span><input type="text" data-k="'+d.k+'" value="'+esc(v||'')+'" inputmode="text" autocomplete="off"><span class="hint" data-zh="'+d.k+'">'+esc(zoneHint(d,v))+'</span></label>';
   if(d.t==='text')return d.cat?'<label class="f wide"><span class="fl">'+lbl+'</span><textarea rows="2" data-k="'+d.k+'">'+esc(v||'')+'</textarea></label>':'<label class="f"><span class="fl">'+lbl+'</span><input type="text" data-k="'+d.k+'" value="'+esc(v||'')+'"></label>';
@@ -122,7 +137,7 @@ function fieldHTML(d){
   if(d.t==='cal'){const lb=d.lab[draftForm];return '<div class="fg"><div class="fl">'+trh(lb[0],lb[1])+'</div><div class="months">'+MONTHS.map((x,i)=>'<button type="button" class="mc" style="--c:'+FCOL[draftForm]+'" data-k="'+d.k+'" data-v="'+(i+1)+'" aria-label="'+MONTH_NAMES[i]+'" aria-pressed="'+((v||[]).indexOf(i+1)>=0)+'">'+x+'</button>').join('')+'</div></div>'}
   return '<div class="fg"><div class="fl">'+lbl+'</div><div class="chips">'+optsOf(d,draftForm).map(o=>chipBtn(d,o)).join('')+'</div></div>';
 }
-function secCount(sec){return sec.f.filter(d=>(!d.only||d.only===draftForm)&&!isEmpty(draft[d.k])).length}
+function secCount(sec){return sec.f.filter(d=>(!d.only||d.only===draftForm)&&!d.minOf&&!isEmpty(draft[d.k])).length}
 function buildForm(){
   formBuilt=true;
   const wide=window.matchMedia('(min-width:720px)').matches;
@@ -206,6 +221,10 @@ function openAdd(opts){
 async function saveForm(){
   const latin=canon(draft.latin||'');
   if(latin.split(' ').length<2){toast(tr('Enter genus and species, e.g. Malus domestica.','Skriv släkte och art, t.ex. Malus domestica.','Vul geslacht en soort in, bijv. Malus domestica.'),'err');$('#latin').focus();return}
+  // 2.17.8: a range needs "from" lower than "to"; a "from" without "to" is not saved on its own.
+  for(const k of Object.keys(RNG)){if(DEF[k].only&&DEF[k].only!==draftForm)continue;const lo=draft[RNG[k]],hi=draft[k];
+    if(isEmpty(lo))continue;
+    if(isEmpty(hi)||!(Number(lo)<Number(hi))||!(Number(lo)>0)){toast(trs(DEF[k].en,DEF[k].sv)+': '+rngHint(k),'err');const i=$('#form input[data-k="'+RNG[k]+'"]');if(i){const sec=i.closest('details');if(sec)sec.open=true;i.focus()}return}}
   const fields={};
   Object.keys(DEF).forEach(k=>{const d=DEF[k];if(k==='photo'||k==='latin')return;if(d.only&&d.only!==draftForm)return;let v=draft[k];if(isEmpty(v))return;
     if(d.t==='num'){v=Number(v);if(!isFinite(v))return}else if(d.t==='scale')v=Number(v);else if(d.t==='text')v=d.zone?zoneNorm(v,d.zone):String(v).trim();else if(d.t==='cal'||d.t==='multi')v=v.slice();
@@ -272,14 +291,14 @@ function cvBarHTML(s){
 const CV_SKIP={photo:1,cultivar:1};
 function cvTableHTML(s){
   if(!s.cvs.length)return '';
-  const lang=state.lang,keys=Object.keys(DEF).filter(k=>!CV_SKIP[k]&&SPECIES_ONLY.indexOf(k)<0&&s.cvs.some(c=>!isEmpty(c.own[k]))&&(!DEF[k].only||DEF[k].only===s.form));
+  const lang=state.lang,keys=Object.keys(DEF).filter(k=>!CV_SKIP[k]&&!DEF[k].minOf&&SPECIES_ONLY.indexOf(k)<0&&s.cvs.some(c=>!isEmpty(c.own[k]))&&(!DEF[k].only||DEF[k].only===s.form));
   const order=Object.keys(DEF);keys.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
   const lab=k=>DEF[k].t==='cal'?trh(CAL_LAB[k][s.form][0],CAL_LAB[k][s.form][1]):trh(DEF[k].en,DEF[k].sv);
   const same=(a,b)=>JSON.stringify(a==null?null:a)===JSON.stringify(b==null?null:b);
-  const val=(x,k)=>{const v=x.m[k];if(isEmpty(v))return '';if(DEF[k].t==='cal')return '<span class="cmo">'+MONTHS.map((l,i)=>'<i'+(v.indexOf(i+1)>=0?' class="on"':'')+' title="'+MONTH_NAMES[i]+'"></i>').join('')+'</span>';if(k==='verdict')return dots(v,5);return esc(vtl(DEF[k],v,s.form,lang))};
+  const val=(x,k)=>{const v=x.m[k];if(isEmpty(v))return '';if(DEF[k].t==='cal')return '<span class="cmo">'+MONTHS.map((l,i)=>'<i'+(v.indexOf(i+1)>=0?' class="on"':'')+' title="'+MONTH_NAMES[i]+'"></i>').join('')+'</span>';if(k==='verdict')return dots(v,5);return esc(vtl(DEF[k],v,s.form,lang,x.m))};
   const cell=(x,k)=>{const v=val(x,k);if(!x.isCv)return '<td>'+(v||'<span class="muted">–</span>')+'</td>';
     const own=!isEmpty(x.own[k]);if(!own)return '<td class="inh" title="'+esc(tr('From the species','Från arten','Van de soort'))+'">'+(v||'<span class="muted">–</span>')+'</td>';
-    return '<td class="own'+(same(x.own[k],s.m[k])?'':' dif')+'">'+v+'</td>'};
+    return '<td class="own'+(same(RNG[k]?rngVal(x.own,k):x.own[k],RNG[k]?rngVal(s.m,k):s.m[k])?'':' dif')+'">'+v+'</td>'};
   const rowH=x=>'<th scope="row"><button type="button" class="lnk" data-cv="'+esc(x.isCv?x.ck:'')+'">'+(x.isCv?esc(cvQ(x.cv)):'<i>'+esc(tr('Species','Arten','Soort'))+'</i>')+'</button>'+(x.isCv&&x.plantings.length?'<small class="muted"> · '+x.plantings.reduce((t,p)=>t+(Number(p.count)||1),0)+' '+esc(tr('planted','planterade','geplant'))+'</small>':'')+'</th>';
   const rows=[s].concat(s.cvs);
   return '<div class="tbl"><table class="cmpt cvt"><thead><tr><th scope="col">'+trh('Cultivar','Sort','Cultivar')+'</th>'+(keys.length?keys.map(k=>'<th scope="col">'+lab(k)+'</th>').join(''):'<th></th>')+'</tr></thead><tbody>'+

@@ -98,8 +98,10 @@ function mpShadows(list){
 function mpShapeLayer(s,sel,other){
   const k=MPK[s.kind],pts=mpPts(s),st=mpStyle(s,sel,other),ill=MP.view==='ill'&&!other,bad=!other&&MP.ovl&&MP.ovl.has(s.id),planted=!!s.plantingId;
   const grp=L.layerGroup(),hit=[];const add=(ly,click)=>{ly.addTo(grp);if(click!==false&&st.interactive)hit.push(ly);return ly};
-  const label=(c,txt,cls)=>{if(!other&&txt)L.marker(mpLat(c),{icon:L.divIcon({className:'mplbl'+(cls?' '+cls:''),html:'<span>'+esc(txt)+'</span>',iconSize:null}),interactive:false}).addTo(grp)};
-  if(k.g==='Polygon'&&pts.length>2){add(L.polygon(pts.map(mpLat),st));if(s.name)label(mpInner(pts),s.name)}
+  // 2.17.7: labels are queued with the shape they belong to and placed together afterwards (mpLblDraw), so they never
+  // overlap each other and stay inside their own shape where the shape is big enough (Ruben, 25 Dec).
+  const label=(c,txt,cls,reg)=>{if(!other&&txt)(MP.lblQ=MP.lblQ||[]).push({c,txt:String(txt),cls:cls||'',reg:reg||null,kind:s.kind})};
+  if(k.g==='Polygon'&&pts.length>2){add(L.polygon(pts.map(mpLat),st));if(s.name)label(mpInner(pts),s.name,'',{t:'poly',pts})}
   else if(s.kind==='pline'&&pts.length>1){
     const w=mpLineW(s),P=pts.map(mpXY),col=bad?'#d32f2f':ill?'#b89262':'#7cb342';
     add(L.polyline(pts.map(mpLat),{color:col,weight:mpPx(w),opacity:other?.15:bad?.45:ill?.75:.3,lineCap:'butt',lineJoin:'round',interactive:st.interactive,bubblingMouseEvents:false}));
@@ -108,7 +110,7 @@ function mpShapeLayer(s,sel,other){
       add(L.polyline(R.map(v=>mpLat(mpLL(v.x,v.y))),{color:planted?c:'#5d8a1f',weight:sel?2.5:1.5,opacity:other?.3:.9,dashArray:planted?null:'4 3',interactive:false}),false);
       const inrow=Number(s.inrow)||.3,px=inrow/mpMpp();
       if(!other&&px>=5)mpAlong(R,inrow,600).forEach(v=>L.circleMarker(mpLat(mpLL(v.x,v.y)),{radius:Math.max(2,Math.min(7,px*.35)),color:c,weight:1,fillColor:c,fillOpacity:planted?.9:.35,interactive:false}).addTo(grp))}
-    label(mpMid(pts),mpAbbr(s)+' · '+mpLineCount(s),'mpplant')}
+    label(mpMid(pts),mpAbbr(s)+' · '+mpLineCount(s),'mpplant',{t:'strip',pts,w})}
   else if(s.kind==='path'&&pts.length>1){const w=Number(s.width)||1;
     add(L.polyline(pts.map(mpLat),{color:ill?'#9e9170':'#b3a57c',weight:mpPx(w)+2,opacity:other?.2:1,lineCap:'round',lineJoin:'round',interactive:st.interactive,bubblingMouseEvents:false}));
     add(L.polyline(pts.map(mpLat),{color:ill?'#ddd2b4':'#e8e0c8',weight:mpPx(w),opacity:other?.2:1,lineCap:'round',lineJoin:'round',interactive:st.interactive,bubblingMouseEvents:false}))}
@@ -120,10 +122,71 @@ function mpShapeLayer(s,sel,other){
       if(!other&&r){const v=mpXY(pts[0]),hl=mpLL(v.x-r*.12,v.y-r*.12);L.circle(mpLat(hl),{radius:r*.28,stroke:false,fillColor:'#ffffff',fillOpacity:.13,interactive:false}).addTo(grp)}}
     else add(L.circle(c,Object.assign({},st,{radius:r?r/2:.25,color:col,fillColor:col,fillOpacity:other?.03:.12,dashArray:guess||!r||!s.spread&&!mpSpCm(s.sid,'spread')?'4 4':null})));
     add(L.circleMarker(c,{radius:3,color:col,weight:1,fillColor:col,fillOpacity:1,interactive:st.interactive,bubblingMouseEvents:false}));
-    if(!other&&MP.map.getZoom()>=20)label(pts[0],mpAbbr(s),'mpplant mpright')}
+    if(!other&&MP.map.getZoom()>=20)label(pts[0],mpAbbr(s),'mpplant',r?{t:'circle',c:pts[0],r:r/2}:{t:'dot',c:pts[0]})}
   else if(s.kind==='note'&&pts[0]){add(L.marker(mpLat(pts[0]),{icon:L.divIcon({className:'mpnoteic',html:'<span>✎ '+esc(String(s.text||s.name||'').slice(0,40))+'</span>',iconSize:null}),interactive:st.interactive,bubblingMouseEvents:false}))}
   if(!other)hit.forEach(ly=>ly.on('mousedown',e=>mpShapeDown(e,s.id)));
   grp.addTo(MP.lay);
+}
+/* ---------- label placement (2.17.7) ----------
+   mpLblSolve works in any y-down plane (screen pixels, or the print's metres). Each item: x, y (anchor), sizes [[w,h,k],…]
+   (largest first; k is passed back), reg (region the label should stay inside: {t:'circle',x,y,r} or {t:'poly',P:[{x,y}]},
+   or null), dot (a point the label should not cover, the plant's centre). Labels are placed smallest region first, so a
+   small plant inside a big bed gets its spot before the bed's name. A label that fits nowhere without overlapping is
+   left out (the shape keeps its name in the side panel and in tooltips). */
+function mpLblInReg(b,reg){
+  if(!reg)return true;
+  const pts=[[b.x0,b.y0],[b.x1,b.y0],[b.x0,b.y1],[b.x1,b.y1],[(b.x0+b.x1)/2,b.y0],[(b.x0+b.x1)/2,b.y1],[b.x0,(b.y0+b.y1)/2],[b.x1,(b.y0+b.y1)/2]];
+  if(reg.t==='circle')return pts.every(([x,y])=>Math.hypot(x-reg.x,y-reg.y)<=reg.r);
+  if(!pts.every(([x,y])=>mpInPoly({x,y},reg.P)))return false;
+  return !reg.P.some(q=>q.x>b.x0&&q.x<b.x1&&q.y>b.y0&&q.y<b.y1);
+}
+function mpLblArea(reg){if(!reg)return Infinity;if(reg.t==='circle')return Math.PI*reg.r*reg.r;let a=0;const P=reg.P;for(let i=0,j=P.length-1;i<P.length;j=i++)a+=P[j].x*P[i].y-P[i].x*P[j].y;return Math.abs(a/2)}
+function mpLblSolve(items,gap,un){
+  gap=gap||0;un=un||1;const placed=[],res=new Array(items.length).fill(null);
+  const hit=b=>placed.some(o=>b.x0<o.x1+gap&&b.x1>o.x0-gap&&b.y0<o.y1+gap&&b.y1>o.y0-gap);
+  const order=items.map((it,i)=>i).sort((a,b)=>mpLblArea(items[a].reg)-mpLblArea(items[b].reg));
+  // Phase 0: every label inside its own region (smallest regions first). Phase 1: what is still unplaced goes next to its
+  // shape (a region too small for any text, or one already full), still without overlapping. Only a crowded spot drops one.
+  const tryAt=(i,inside)=>{const it=items[i];
+    for(const [w,h,k] of it.sizes){
+      const ext=inside?(it.reg&&it.reg.t==='circle'?it.reg.r:(it.span||h*6)):h*6+(it.reg&&it.reg.t==='circle'?it.reg.r:0),st=Math.max(h*.6,ext/30),R=Math.max(4,Math.ceil(ext/st));
+      const cands=[];
+      const base=it.dot?[[it.x+7*un+w/2,it.y],[it.x-7*un-w/2,it.y],[it.x,it.y+5*un+h/2],[it.x,it.y-5*un-h/2]]:[[it.x,it.y]];
+      base.forEach(c=>cands.push(c));
+      for(let r=1;r<=R;r++)for(let a=0;a<8*r;a++){const t=a/(8*r)*2*Math.PI;cands.push([it.x+Math.sin(t)*r*st*1.6,it.y+Math.cos(t)*r*st])}
+      for(const [x,y] of cands){const b={x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2};
+        if(it.dot&&b.x0<it.x+4*un&&b.x1>it.x-4*un&&b.y0<it.y+4*un&&b.y1>it.y-4*un)continue;
+        if(inside&&!mpLblInReg(b,it.reg))continue;if(hit(b))continue;
+        placed.push(b);res[i]={x,y,k};return true}
+    }
+    return false};
+  order.forEach(i=>{if(items[i].reg)tryAt(i,true)});
+  order.forEach(i=>{if(!res[i])tryAt(i,false)});
+  return res;
+}
+let MP_LBLC=null;
+function mpLblW(txt,px,italic,family,bold){
+  try{if(!MP_LBLC)MP_LBLC=document.createElement('canvas').getContext('2d');
+    const ff=family||getComputedStyle(document.body).fontFamily||'sans-serif';MP_LBLC.font=(italic?'italic ':'')+(bold?'700 ':'')+px+'px '+ff;return MP_LBLC.measureText(txt).width}
+  catch(e){return txt.length*px*(bold?.62:.56)}
+}
+// Place and draw the queued screen labels (called at the end of mpDraw).
+function mpLblDraw(){
+  const m=MP.map,q=MP.lblQ||[];MP.lblQ=[];if(!m||!q.length)return;
+  const px=c=>m.latLngToContainerPoint(mpLat(c)),mpp=mpMpp();let ff='';try{ff=getComputedStyle(m.getContainer()).fontFamily}catch(e){}
+  const items=q.map(l=>{const a=px(l.c),it={x:a.x,y:a.y,reg:null,dot:false,sizes:[]};const g=l.reg;
+    if(g&&g.t==='circle'){const r=g.r/mpp;if(r>=10){it.reg={t:'circle',x:a.x,y:a.y,r};it.dot=true}else it.dot=true}
+    else if(g&&g.t==='dot')it.dot=true;
+    else if(g&&g.t==='poly'){it.reg={t:'poly',P:g.pts.map(c=>{const p=px(c);return{x:p.x,y:p.y}})};it.span=Math.max(20,...it.reg.P.map(p=>Math.hypot(p.x-a.x,p.y-a.y)))}
+    else if(g&&g.t==='strip'){const P=g.pts.map(mpXY),Lf=mpOffset(P,g.w/2),R=mpOffset(P,-g.w/2).reverse();
+      it.reg={t:'poly',P:Lf.concat(R).map(v=>{const p=px(mpLL(v.x,v.y));return{x:p.x,y:p.y}})};it.span=Math.max(...g.pts.map(c=>Math.hypot(px(c).x-a.x,px(c).y-a.y)),20)}
+    const it2=/mpplant/.test(l.cls);
+    // full size, smaller, then shortened text: the label shrinks before it is left out (measured in the map's own font)
+    [[12,l.txt],[10,l.txt],[10,l.txt.length>9?l.txt.slice(0,8)+'…':null]].forEach(([f,t])=>{if(t)it.sizes.push([mpLblW(t,f,it2,ff)+(f<12?7:9),f+5,{f,t}])});
+    return it});
+  const res=mpLblSolve(items,1);
+  res.forEach((r,i)=>{if(!r)return;const l=q[i],ll=m.containerPointToLatLng([r.x,r.y]);
+    L.marker(ll,{icon:L.divIcon({className:'mplbl'+(l.cls?' '+l.cls:'')+(r.k.f<12?' mpsm':''),html:'<span>'+esc(r.k.t)+'</span>',iconSize:null}),interactive:false}).addTo(MP.lay)});
 }
 /* ---------- side panel parts ---------- */
 const mpNumIn=(k,lab,v,min,max,step,ro,ph)=>'<label class="f"><span class="fl">'+esc(lab)+'</span><input data-mp="'+k+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(v==null?'':v)+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+ro+'></label>';

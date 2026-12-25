@@ -194,13 +194,14 @@ function mpBack(){
 }
 function mpDraw(){
   const m=MP.map;if(!m||!MP.lay)return;MP.lay.clearLayers();mpDefs();const q=mpPlan();mpAerialLayer();mpDemLoad(q);mpBack();if(!q){mpDraftDraw();return}MP.ovl=mpOverlapSet();
-  const vis=s=>!MP.hide[s.kind];
+  const vis=s=>!MP.hide[s.kind];MP.lblQ=[];
   if(!MP.hide.others)mpPlans(MP.pid).filter(x=>x.id!==MP.id&&x.status!=='archived').forEach(o=>(o.shapes||[]).filter(vis).forEach(s=>mpShapeLayer(s,false,true)));
   const linked=new Set(MP.shapes.map(x=>x.plantingId).filter(Boolean));
   if(!MP.hide.records)pjPlantings(MP.pid).filter(x=>!isEnc(x)&&!linked.has(x.id)).forEach(p=>{const pt=plPoint(p);if(!pt||!pt.own&&!pt.plan)return;
     L.circleMarker([pt.lat,pt.lng],{radius:4,color:'#1b5e20',weight:1.5,fillColor:'#fff',fillOpacity:1,interactive:true}).bindTooltip(plTitle(p)+' · '+tr('planted','planterad','geplant'),{direction:'top'}).addTo(MP.lay)});
   if(MP.view==='ill')mpShadows(MP.shapes.filter(vis));
   MP.shapes.filter(vis).forEach(s=>mpShapeLayer(s,s.id===MP.sel,false));
+  mpLblDraw();
   const s=MP.shapes.find(x=>x.id===MP.sel);if(s&&vis(s))mpHandles(s);
   mpDraftDraw();mpGpsDraw();mpTapeDraw();
 }

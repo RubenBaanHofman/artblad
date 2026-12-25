@@ -51,8 +51,9 @@ function abHubHead(v){
 /* ---------- Overview, Calendar, Lists (inside #abGarden) ---------- */
 // "November: Harvest: skirret · Plant: red oak" and the season check under it.
 function abNowText(g){
+  // 2.17.7: "Plant:" only for species still to be planted (planned records, plan shapes not marked planted).
   const rows=abCalRows(g),mo=new Date().getMonth();
-  const now=AB_CALK.map(k=>{const n=rows.filter(r=>abCalMonths(r.x,k[0]).indexOf(mo+1)>=0).map(r=>r.name);return n.length?tr(k[2],k[3],k[4])+': '+n.join(', '):''}).filter(Boolean);
+  const now=AB_CALK.map(k=>{const n=k[0]==='cal1'?abPlantNowNames(g,rows,mo+1):rows.filter(r=>abCalMonths(r.x,k[0]).indexOf(mo+1)>=0).map(r=>r.name);return n.length?tr(k[2],k[3],k[4])+': '+n.join(', '):''}).filter(Boolean);
   return now.join(' · ');
 }
 function abMonthLine(g){

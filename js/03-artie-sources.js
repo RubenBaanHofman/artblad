@@ -41,6 +41,11 @@ function addSources(base,ents,keep){
   ents.slice().sort((a,b)=>srcRank(a.by)-srcRank(b.by)||(a.date||'').localeCompare(b.date||'')).forEach(e=>{
     Object.keys(e.fields||{}).forEach(k=>{
       const d=DEF[k],v=e.fields[k];if(!d||k==='cultivar'||!keep(k)||isEmpty(v))return;
+      if(RNG_MIN[k])return; // 2.17.8: lower ends travel with their upper end
+      if(RNG[k]){const mine=rngVal(e.fields,k);
+        if(!isEmpty(base[k])){const b=rngVal(base,k);if(!sameVal(b,mine))diff.push({k,v:mine,by:e.by,people:true});return}
+        if(had[k]&&!sameVal(had[k].v,mine))diff.push({k,v:had[k].v,by:had[k].by,people:false});
+        had[k]={v:mine,by:e.by};m[k]=v;if(isRngObj(mine))m[RNG[k]]=mine.min;else delete m[RNG[k]];from[k]=[e.by];return}
       const tag=()=>{(from[k]=from[k]||[]);if(from[k].indexOf(e.by)<0)from[k].push(e.by)};
       if(d.t==='text'&&d.cat){const p=m[k]?m[k].split(' · '):[];if(p.indexOf(v)<0){p.push(v);m[k]=p.join(' · ');tag()}return}
       if(!isEmpty(base[k])){if(!sameVal(base[k],v)&&!NOCONF[k])diff.push({k,v,by:e.by,people:true});return}
@@ -63,6 +68,8 @@ const artieBtn=s=>(SB&&CANW&&!s.isCv&&!s.nAuto)?'<p class="artie w-only"><button
 // Split one entry into the part for the species and the part for its cultivar (if any).
 const entCv=e=>cvNorm(e.fields&&e.fields.cultivar);
 const pickFields=(f,keep)=>{const o={};Object.keys(f||{}).forEach(k=>{if(k!=='cultivar'&&keep(k))o[k]=f[k]});return o};
+// 2.17.8: a cultivar's own upper end brings its own lower end (or none); never the species' lower end with it.
+function rngOwn(m,own){Object.keys(RNG).forEach(k=>{if(isEmpty(own[k]))return;if(isEmpty(own[RNG[k]]))delete m[RNG[k]];else m[RNG[k]]=own[RNG[k]]});return m}
 function derive(){
   const by=new Map();
   state.entries.forEach(e=>{if(!e.sid)return;let s=by.get(e.sid);if(!s){s={sid:e.sid,entries:[],obs:[],src:[],plantings:[]};by.set(e.sid,s)}s.entries.push(e)});
@@ -99,7 +106,7 @@ function derive(){
       const mine=x=>cvKey(x.cultivar)===c.ck;
       const srcOf={};Object.keys(s.srcOf).forEach(k=>{if(isEmpty(own.m[k]))srcOf[k]=s.srcOf[k]});Object.keys(cx.from).forEach(k=>{srcOf[k]=cx.from[k]});
       const p={sid:s.sid,ck:c.ck,cv:c.cv,ref:s.sid+'--'+c.ck,isCv:true,parent:s,latin:s.latin,form:s.form,no:s.no,ex:s.ex,
-        own:own.m,conf:own.conf,srcOf,sconf:cx.diff,m:Object.assign({},s.m,own.m,{cultivar:c.cv}),entries:c.ents,
+        own:own.m,conf:own.conf,srcOf,sconf:cx.diff,m:rngOwn(Object.assign({},s.m,own.m,{cultivar:c.cv}),own.m),entries:c.ents,
         obs:s.obs.filter(mine),src:s.src.filter(mine),plantings:s.plantings.filter(mine),created:s.created,updated:s.updated};
       p.updatedDate=c.ents.map(e=>e.date||'').concat(p.obs.map(o=>o.date||'')).sort().pop()||s.updatedDate;
       const po=p.obs.find(o=>o.photo);p.cover=own.m.photo||(po&&po.photo)||null;
@@ -110,9 +117,11 @@ function derive(){
     // Cultivars do not inherit these (their m was built above from the species' own values).
     s.fromCv={};
     if(s.cvs.length){const ks=new Set();s.cvs.forEach(c=>Object.keys(c.own).forEach(k=>ks.add(k)));
-      ks.forEach(k=>{if(CV_SKIP[k]||k==='sources'||SPECIES_ONLY.indexOf(k)>=0||!DEF[k]||!isEmpty(s.m[k]))return;
-        const has=s.cvs.filter(c=>!isEmpty(c.own[k]));if(!has.length||!has.every(c=>sameVal(c.own[k],has[0].own[k])))return;
-        s.m[k]=Array.isArray(has[0].own[k])?has[0].own[k].slice():has[0].own[k];s.fromCv[k]=has.map(c=>c.cv)})}
+      ks.forEach(k=>{if(CV_SKIP[k]||k==='sources'||SPECIES_ONLY.indexOf(k)>=0||!DEF[k]||!isEmpty(s.m[k])||RNG_MIN[k])return;
+        const cv=c=>RNG[k]?rngVal(c.own,k):c.own[k];
+        const has=s.cvs.filter(c=>!isEmpty(c.own[k]));if(!has.length||!has.every(c=>sameVal(cv(c),cv(has[0]))))return;
+        s.m[k]=Array.isArray(has[0].own[k])?has[0].own[k].slice():has[0].own[k];s.fromCv[k]=has.map(c=>c.cv);
+        if(RNG[k]){const lo=rngLo(has[0].own,k);if(lo!=null){s.m[RNG[k]]=lo;s.fromCv[RNG[k]]=s.fromCv[k]}else delete s.m[RNG[k]]}})}
     const po=s.obs.find(o=>!o.cultivar&&o.photo)||s.obs.find(o=>o.photo);
     s.cover=s.m.photo||(po&&po.photo)||(s.cvs.find(c=>c.cover)||{}).cover||null;
     s.cvs.forEach(c=>{if(!c.cover)c.cover=s.cover});
@@ -142,7 +151,9 @@ async function srcPick(s,k,by,v){
   if(!isAdmin())return;
   const id=pickId(s),old=state.entries.find(e=>e.id===id&&!e.deleted_at),now=Date.now();
   const f=Object.assign({},old&&old.fields||{}),picks=Object.assign({},old&&old.src&&old.src.picks||{});
-  if(by==null){delete f[k];delete picks[k]}else{f[k]=v;picks[k]={from:by,at:today()}}
+  if(by==null){delete f[k];delete picks[k];if(RNG[k])delete f[RNG[k]]}
+  else if(RNG[k]){if(isRngObj(v)){f[k]=v.max;f[RNG[k]]=v.min}else{f[k]=v;delete f[RNG[k]]}picks[k]={from:by,at:today()}} // 2.17.8: a range is two fields
+  else{f[k]=v;picks[k]={from:by,at:today()}}
   if(s.isCv)f.cultivar=s.cv;
   const keys=Object.keys(f).filter(x=>x!=='cultivar');
   const priv=Object.values(picks).some(p=>p.from==='suppliers'||p.from==='plantuse');
