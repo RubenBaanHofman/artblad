@@ -194,22 +194,26 @@ async function dataUrl(id){
 
 /* ---------- merge + derive ---------- */
 const NOCONF={photo:1,status:1,verdict:1};
-function mergeEntries(es){
-  const m={},hist={};
+// prio (2.18.1): {field: entry id} chosen by an admin under "Entries disagree"; that entry's value is used instead of
+// the newest one. Stored entries are not changed; all values stay listed, and removing the choice restores "newest wins".
+function mergeEntries(es,prio){
+  const m={},hist={},pick={},newest={};prio=prio||{};
   es.forEach(e=>{
     // An admin "sheet edit" is a complete snapshot: everything before it is replaced, later entries add on top.
-    if(e.snapshot){Object.keys(m).forEach(k=>delete m[k]);Object.keys(hist).forEach(k=>delete hist[k])}
+    if(e.snapshot){Object.keys(m).forEach(k=>delete m[k]);Object.keys(hist).forEach(k=>delete hist[k]);Object.keys(pick).forEach(k=>delete pick[k])}
     Object.keys(e.fields||{}).forEach(k=>{
     const d=DEF[k],v=e.fields[k];if(!d||isEmpty(v))return;
     if(RNG_MIN[k])return; // 2.17.8: a lower end only comes with its upper end (below)
     if(d.t==='multi'||d.t==='cal'){m[k]=[...new Set((m[k]||[]).concat(v))];if(d.t==='cal')m[k].sort((a,b)=>a-b)}
     else if(d.t==='text'&&d.cat){const p=m[k]?m[k].split(' · '):[];if(p.indexOf(v)<0)p.push(v);m[k]=p.join(' · ')}
-    else if(d.t==='frost'){const n=fcNorm(v);if(!n)return;m[k]=n;(hist[k]=hist[k]||[]).push({v:n,date:e.date})}
+    else if(d.t==='frost'){const n=fcNorm(v);if(!n)return;m[k]=n;(hist[k]=hist[k]||[]).push({v:n,date:e.date,id:e.id});newest[k]=e.id;if(e.id&&prio[k]===e.id)pick[k]={v:n}}
     else if(RNG[k]){m[k]=v;const lo=e.fields[RNG[k]];if(isEmpty(lo))delete m[RNG[k]];else m[RNG[k]]=lo;
-      (hist[k]=hist[k]||[]).push({v:rngVal(m,k),date:e.date})}
-    else{(hist[k]=hist[k]||[]).push({v,date:e.date});m[k]=v}
+      (hist[k]=hist[k]||[]).push({v:rngVal(m,k),date:e.date,id:e.id});newest[k]=e.id;if(e.id&&prio[k]===e.id)pick[k]={v,lo}}
+    else{(hist[k]=hist[k]||[]).push({v,date:e.date,id:e.id});m[k]=v;newest[k]=e.id;if(e.id&&prio[k]===e.id)pick[k]={v}}
   })});
+  // the admin's choice replaces the newest value (only while that entry still counts, e.g. not before a snapshot)
+  Object.keys(pick).forEach(k=>{if(isEmpty(m[k]))return;m[k]=pick[k].v;if(RNG[k]){if(isEmpty(pick[k].lo))delete m[RNG[k]];else m[RNG[k]]=pick[k].lo}});
   const conf=[];
-  Object.keys(hist).forEach(k=>{if(NOCONF[k])return;const cur=RNG[k]?rngVal(m,k):m[k];const olds=hist[k].filter(h=>RNG[k]||DEF[k].t==='frost'?!sameVal(h.v,cur):h.v!==m[k]);if(olds.length)conf.push({k,cur,olds})});
+  Object.keys(hist).forEach(k=>{if(NOCONF[k])return;const cur=RNG[k]?rngVal(m,k):m[k];const olds=hist[k].filter(h=>RNG[k]||DEF[k].t==='frost'?!sameVal(h.v,cur):h.v!==m[k]);if(olds.length)conf.push({k,cur,olds,chosen:!!pick[k]&&!isEmpty(m[k]),newest:newest[k]})});
   return{m,conf};
 }

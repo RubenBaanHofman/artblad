@@ -74,7 +74,9 @@ const pickFields=(f,keep)=>{const o={};Object.keys(f||{}).forEach(k=>{if(k!=='cu
 function rngOwn(m,own){Object.keys(RNG).forEach(k=>{if(isEmpty(own[k]))return;if(isEmpty(own[RNG[k]]))delete m[RNG[k]];else m[RNG[k]]=own[RNG[k]]});return m}
 function derive(){
   const by=new Map();
-  state.entries.forEach(e=>{if(!e.sid)return;let s=by.get(e.sid);if(!s){s={sid:e.sid,entries:[],obs:[],src:[],plantings:[]};by.set(e.sid,s)}s.entries.push(e)});
+  // 2.18.1: admin priority records (by:'prio') are not entries of their own; they steer mergeEntries.
+  const PRIO=new Map();state.entries.forEach(e=>{if(e.by==='prio'&&e.sid&&e.prio&&!e.deleted_at)PRIO.set(e.id,e.prio)});
+  state.entries.forEach(e=>{if(!e.sid||e.by==='prio')return;let s=by.get(e.sid);if(!s){s={sid:e.sid,entries:[],obs:[],src:[],plantings:[]};by.set(e.sid,s)}s.entries.push(e)});
   state.obs.forEach(o=>{const s=by.get(o.sid);if(s)(o.kind==='source'?s.src:s.obs).push(o)});
   (state.plantings||[]).forEach(p=>{const s=by.get(p.sid);if(s)s.plantings.push(p)});
   by.forEach(s=>{
@@ -83,8 +85,8 @@ function derive(){
     s.src.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
     // Species values: entries without a cultivar, plus the species-only fields (names, type, origin) of cultivar entries.
     const human=s.entries.filter(e=>!isSrcEnt(e)),srcE=s.entries.filter(isSrcEnt);
-    const spPart=human.map(e=>entCv(e)?{date:e.date,fields:pickFields(e.fields,k=>SPECIES_ONLY.indexOf(k)>=0)}:{date:e.date,snapshot:e.snapshot,fields:pickFields(e.fields,()=>true)});
-    const r=mergeEntries(spPart);s.hm=r.m;s.conf=r.conf;
+    const spPart=human.map(e=>entCv(e)?{id:e.id,date:e.date,fields:pickFields(e.fields,k=>SPECIES_ONLY.indexOf(k)>=0)}:{id:e.id,date:e.date,snapshot:e.snapshot,fields:pickFields(e.fields,()=>true)});
+    const r=mergeEntries(spPart,PRIO.get('prio-'+s.sid));s.hm=r.m;s.conf=r.conf;
     // 2.17.0: source entries for a cultivar (suppliers write those) belong to the cultivar only, not to the species.
     const srcSp=srcE.filter(e=>!entCv(e));
     const sx=addSources(r.m,srcSp,()=>true);s.m=sx.m;s.srcOf=sx.from;s.sconf=sx.diff;s.nSrc=srcE.length;
@@ -103,7 +105,7 @@ function derive(){
       // People's cultivar entries first; source entries for this cultivar (2.17.0, suppliers) only fill what people left
       // empty, and come before the species' values.
       const cvH=c.ents.filter(e=>!isSrcEnt(e)),cvS=c.ents.filter(isSrcEnt);
-      const own0=mergeEntries(cvH.map(e=>({date:e.date,snapshot:e.snapshot,fields:pickFields(e.fields,k=>SPECIES_ONLY.indexOf(k)<0)})));
+      const own0=mergeEntries(cvH.map(e=>({id:e.id,date:e.date,snapshot:e.snapshot,fields:pickFields(e.fields,k=>SPECIES_ONLY.indexOf(k)<0)})),PRIO.get('prio-'+s.sid+'--'+c.ck));
       const cx=addSources(own0.m,cvS,k=>SPECIES_ONLY.indexOf(k)<0),own={m:cx.m,conf:own0.conf};
       const mine=x=>cvKey(x.cultivar)===c.ck;
       const srcOf={};Object.keys(s.srcOf).forEach(k=>{if(isEmpty(own.m[k]))srcOf[k]=s.srcOf[k]});Object.keys(cx.from).forEach(k=>{srcOf[k]=cx.from[k]});
@@ -149,6 +151,20 @@ const cur=()=>{const s=selected&&bySid.get(selected);if(!s)return null;return se
    sources (so it wins over them; people still win). It copies the chosen value and remembers where it came from and its
    rights, so a value taken from a supplier stays private-only. */
 const pickId=s=>'pick-'+(s.isCv?s.ref:s.sid);
+/* 2.18.1 (Ruben 26 Dec): "Use this value" under "Entries disagree" (admins only): saves a new entry by the admin with
+   the earlier value, so it becomes the newest and is used. A range is saved as its two fields; a cultivar entry keeps
+   its cultivar. Undo: move that entry to the trash (or choose the other value the same way). */
+// The choice is one small record per species or cultivar: entry id 'prio-<sid>[--<cultivar key>]', by:'prio', no
+// fields, prio:{field: chosen entry id}. Choosing the newest value again removes the field from it.
+const prioId=s=>'prio-'+(s.isCv?s.sid+'--'+s.ck:s.sid);
+async function confUse(s,k,id){
+  if(!isAdmin()||!DEF[k])return;
+  const rid=prioId(s),old=state.entries.find(e=>e.id===rid&&!e.deleted_at),now=Date.now();
+  const c=(s.conf||[]).find(x=>x.k===k),prio=Object.assign({},old&&old.prio||{});
+  if(!id||(c&&c.newest===id))delete prio[k];else prio[k]=id;
+  if(!Object.keys(prio).length&&!old)return; // an empty record is kept rather than trashed, so it can be reused
+  await Data.saveEntry(rid,{sid:s.sid,latin:s.latin,date:today(),form:s.form,by:'prio',fields:{},prio,...(s.isCv?{cv:s.cv}:{}),createdAt:old&&old.createdAt||now,updatedAt:now});
+}
 async function srcPick(s,k,by,v){
   if(!isAdmin())return;
   const id=pickId(s),old=state.entries.find(e=>e.id===id&&!e.deleted_at),now=Date.now();

@@ -167,6 +167,8 @@ document.addEventListener('click',async e=>{
   if(act==='goto-add')openAdd({});
   else if(act==='artie-req')artieRequest([a.dataset.latin],a);
   // 2.17.0: an admin picks the other value where outside sources differ, or undoes that choice.
+  else if(act==='conf-use'){const sp=byRef(a.dataset.ref);if(!sp)return;const c=(sp.conf||[]).find(x=>x.k===a.dataset.k),o=c&&c.olds[Number(a.dataset.i)];if(!o)return;
+    a.disabled=true;confUse(sp,c.k,o.id).then(()=>toast(o.id===c.newest?tr('The newest entry is used again','Den nyaste posten används igen','De nieuwste invoer wordt weer gebruikt'):tr('This value is used now (no entry changed)','Detta värde används nu (ingen post ändrad)','Deze waarde wordt nu gebruikt (geen invoer gewijzigd)'))).catch(e=>{a.disabled=false;toast(errMsg(e),'err')})}
   else if(act==='src-pick'||act==='src-unpick'){const sp=byRef(a.dataset.ref);if(!sp)return;
     const c=act==='src-pick'?(sp.sconf||[])[Number(a.dataset.i)]:null;if(act==='src-pick'&&!c)return;
     a.disabled=true;srcPick(sp,c?c.k:a.dataset.k,c?c.by:null,c?c.v:null).then(()=>toast(tr('Saved','Sparat','Opgeslagen'))).catch(e=>{a.disabled=false;toast(errMsg(e),'err')})}
