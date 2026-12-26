@@ -25,6 +25,11 @@ const FIELDS = {
   // 2.17.8: a single number or a range {min, max} (Artie's ranges handoff, 2026-12-25)
   spacing:{ label:'Planting spacing', kind:'range', hint:'centimetres (herbaceous plants)' },
   sowHarvest:{ label:'Sow to harvest', kind:'range', hint:'days' },
+  // 2.18.2: origin (species only), sowing, first harvest in years, grown in
+  region: { label:'Native region (species only)', kind:'multi', opts:REGIONS.map(o=>[o.k,o.en+' / '+o.sv]) },
+  sowing: { label:'Sowing', kind:'multi', opts:SOWING.map(o=>[o.k,o.en+' / '+o.sv]) },
+  firstYield: { label:'First yield after', kind:'num', hint:'years (1 to 30)', min:1, max:30 },
+  grownIn: { label:'Grown in', kind:'multi', opts:GROWN.map(o=>[o.k,o.en+' / '+o.sv]) },
   // 2.18.0: weeks relative to the last spring frost ({in, out, dir, minNight}, see js/21l-frostcal.js) and where the months apply
   frostCal:{ label:'Sowing and planting by the last frost', kind:'frost', hint:'weeks; minus = before the last frost' },
   calRef: { label:'Months apply to', kind:'text', hint:'place, region or Swedish zone, e.g. "Sweden (shop: Runåbergs)"', re:/^.{2,120}$/, keepSpaces:true },
@@ -289,7 +294,7 @@ function editorFor(row, def) {
   } else if (def.kind === 'num') {
     const i = h('input', { type:'number', step:'any', min:'0' }); if (typeof init === 'number') i.value = init;
     box.append(i, h('span', { class:'fr-hint' }, def.hint));
-    get = () => { const n = parseFloat(i.value); return Number.isFinite(n) && n > 0 ? n : null; };
+    get = () => { const n = parseFloat(i.value); return Number.isFinite(n) && n > 0 && (def.min == null || n >= def.min) && (def.max == null || n <= def.max) ? n : null; };
     box.set = v => { i.value = typeof v === 'number' ? v : ''; };
   } else {
     const i = h('input', { type:'text', class:def.keepSpaces ? 'fr-txt' : 'fr-zone' }); if (typeof init === 'string') i.value = init;

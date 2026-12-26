@@ -233,5 +233,9 @@ window.ARTBLAD_NL={"Summers":"Zomers","All cultivars follow the species.":"Alle 
 "Your username and what you have added.":"Je gebruikersnaam en wat je hebt toegevoegd.",
 "newest":"nieuwste",
 "earlier":"eerder",
-"The newest entry is used.":"De nieuwste invoer wordt gebruikt."
+"The newest entry is used.":"De nieuwste invoer wordt gebruikt.",
+"Grown in":"Geteeld in",
+"Open ground":"Volle grond",
+"Greenhouse or tunnel":"Kas of tunnel",
+"Container":"Pot of bak"
 };

@@ -110,10 +110,13 @@ const GAPS_PCT=GAPS.filter(g=>!g.np);
 /* Completeness, section by section: each section of the sheet counts equally, and within a section each field
    (that applies to the plant's form) counts equally. Free-text notes and cautions do not count; the three hardiness
    fields count as one. So one filled field in a large section adds little. */
+const CMP_SKIP=['caut','asAnnual','hotsum','calRef','frostCal','grownIn'];
 const CMP_SECS=[{id:'ident',en:'Names & photo',sv:'Namn & foto',f:['en','sv','nl','family','type','photo']}].concat(SEC.map(x=>({id:x.id,en:x.en,sv:x.sv,
-  f:[...new Set(x.f.filter(d=>!d.cat&&!d.hide&&d.k!=='caut'&&d.k!=='asAnnual'&&d.k!=='hotsum').map(d=>d.k==='usda'||d.k==='szone'||d.k==='rhs'?'hardy':d.k))]})));
+  // 2.18.2: optional extras do not count, so adding them did not lower any percentage (calRef, frostCal: 2.18.0; grownIn: 2.18.2)
+  f:[...new Set(x.f.filter(d=>!d.cat&&!d.hide&&CMP_SKIP.indexOf(d.k)<0).map(d=>d.k==='usda'||d.k==='szone'||d.k==='rhs'?'hardy':d.k))]})));
 function secFill(m,form,hasPhoto){
-  return CMP_SECS.map(c=>{const ks=c.f.filter(k=>{const d=DEF[k];return !d||!d.only||d.only===form});
+  // 2.18.2: first yield in years counts for woody plants only (as before; herbaceous plants may now have it too)
+  return CMP_SECS.map(c=>{const ks=c.f.filter(k=>{const d=DEF[k];return (!d||!d.only||d.only===form)&&!(k==='firstYield'&&form!=='w')});
     const ok=ks.filter(k=>k==='photo'?hasPhoto:k==='hardy'?['szone','usda','rhs'].some(z=>has(m,z)):has(m,k)).length;
     return{id:c.id,en:c.en,sv:c.sv,n:ks.length,ok,p:ks.length?ok/ks.length:1}});
 }

@@ -2,7 +2,7 @@
 // Part 1 of 22; all parts share one scope and load in order from index.html (see js/README.md).
 'use strict';
 // The version shown on Home. Also change ?v= on every script tag in index.html (dev/check_version.py checks this).
-const APP_VERSION='2.18.1';
+const APP_VERSION='2.18.2';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -31,6 +31,8 @@ const TOL=O('wind:Wind:Vind|frost:Frost:Frost|drought:Drought:Torka|wet:Wet feet
 const PROP_W=O('seed:Seed:Frö|cutting:Cutting:Stickling|graft:Graft:Ympning|layer:Layer:Avläggare|sucker:Sucker:Rotskott|division:Division:Delning');
 const PROP_H=O('seed:Seed:Frö|division:Division:Delning|cutting:Cutting:Stickling|bulbs:Bulb/tuber:Lök/knöl|runner:Runner:Utlöpare|selfsows:Self-sows:Sår sig');
 const POLL=O('selff:Self-fertile:Självfertil|partner:Partner needed:Behöver partner|dioec:Dioecious:Tvåbyggare');
+// 2.18.2 (Ruben 26 Dec): where a plant is grown (supplier wording such as "odlas i växthus" → cover).
+const GROWN=O('open:Open ground:Friland|cover:Greenhouse or tunnel:Växthus eller tunnel|pot:Container:Kruka|indoor:Indoors:Inomhus');
 const SOWING=O('direct:Direct:Direkt|indoors:Indoors:Inomhus|cold:Cold strat.:Kallstrat.|succ:Succession:Succession');
 const EFFORT=O('low:Low:Låg|med:Medium:Medel|high:High:Hög');
 const ESTAB=O('easy:Easy:Lätt|fussy:Fussy:Kinkig');
@@ -98,7 +100,7 @@ const SEC=[
   D('leaf','single','Foliage','Lövverk',{o:LEAF,only:'w'}),
   D('dormant','single','Dormant in','Vilar',{o:DORM,only:'h'}),
   D('lifespan','num','Lifespan','Livslängd',{unit:'yr'}),
-  D('firstYield','num','First yield after','Första skörd efter',{unit:'yr',only:'w'}),
+  D('firstYield','num','First yield after','Första skörd efter',{unit:'yr'}), // 2.18.2: herbaceous perennials too (Ruben 26 Dec)
   D('sowHarvest','num','Sow to harvest','Sådd till skörd',{unit:'days',only:'h'}),
   D('sowHarvestMin','num','Sow to harvest, from','Sådd till skörd, från',{unit:'days',only:'h',hide:1,minOf:'sowHarvest'}),
   D('product','text','Main product','Huvudprodukt'),
@@ -109,6 +111,7 @@ const SEC=[
   D('soil','multi','Soil','Jord',{o:SOIL}),
   D('ph','multi','pH','pH',{o:PH}),
   D('tol','multi','Tolerates','Tål',{o:TOL}),
+  D('grownIn','multi','Grown in','Odlas i',{o:GROWN}),
   D('usda','text','USDA zone','USDA-zon',{zone:'usda'}),
   D('szone','text','Swedish zone','Växtzon',{zone:'se'}),
   D('rhs','text','British hardiness (RHS)','Brittisk härdighet (RHS)',{zone:'rhs'}),
